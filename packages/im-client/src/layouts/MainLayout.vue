@@ -1,10 +1,10 @@
 <template>
   <div class="flex h-screen bg-chat dark:bg-chat-dark">
       <!-- 侧边导航 -->
-      <aside class="sidebar w-16 flex flex-col items-center py-4 shrink-0 overflow-visible relative z-50">
+      <aside class="sidebar w-[68px] flex flex-col items-center py-3 shrink-0 overflow-visible relative z-50">
         <!-- Logo -->
-        <div class="mb-6">
-          <img src="/logo.png" alt="Logo" class="w-10 h-10 object-contain" />
+        <div class="mb-4 p-1.5">
+          <img src="/logo.png" alt="Logo" class="w-9 h-9 object-contain drop-shadow-sm" />
         </div>
 
         <!-- 主导航 -->
@@ -85,10 +85,10 @@
 
             <!-- 用户菜单下拉 -->
             <Transition name="dropdown">
-              <div v-if="showUserMenu" class="absolute bottom-full left-full ml-2 mb-2 min-w-[160px] bg-white dark:bg-sidebar-light rounded-lg shadow-xl border border-border dark:border-border-dark z-[100]">
-                <div class="px-4 py-3 border-b border-border dark:border-border-dark">
-                  <p class="font-medium text-text-primary dark:text-text-primary-dark">{{ userStore.user?.nickname }}</p>
-                  <p class="text-xs text-text-muted">@{{ userStore.user?.username }}</p>
+              <div v-if="showUserMenu" class="absolute bottom-full left-full ml-3 mb-2 min-w-[180px] bg-white dark:bg-bg-secondary rounded-xl shadow-xl border border-border dark:border-border-dark z-[100] overflow-hidden backdrop-blur-sm">
+                <div class="px-4 py-3 bg-bg-secondary/50 dark:bg-bg-tertiary/50">
+                  <p class="font-medium text-text-primary dark:text-text-primary-dark truncate">{{ userStore.user?.nickname }}</p>
+                  <p class="text-xs text-text-muted mt-0.5">@{{ userStore.user?.username }}</p>
                 </div>
                 <div class="py-1">
                   <button class="dropdown-item w-full" @click="openProfile">

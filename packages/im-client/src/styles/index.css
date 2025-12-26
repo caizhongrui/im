@@ -37,76 +37,112 @@ body {
 :root {
   /* 背景色 - 更柔和的层次 */
   --color-bg-primary: #ffffff;
-  --color-bg-secondary: #f8f9fa;
-  --color-bg-tertiary: #f0f2f5;
+  --color-bg-secondary: #f8fafc;
+  --color-bg-tertiary: #f1f5f9;
+  --color-bg-hover: #f1f5f9;
 
   /* 文字色 - 更好的对比度 */
-  --color-text-primary: #1a1a2e;
-  --color-text-secondary: #64748b;
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #475569;
   --color-text-muted: #94a3b8;
+  --color-text-disabled: #cbd5e1;
 
   /* 边框 */
   --color-border: #e2e8f0;
   --color-border-light: #f1f5f9;
+  --color-border-focus: rgba(59, 130, 246, 0.5);
 
   /* 侧边栏 - 浅色模式使用浅色 */
-  --color-sidebar: #f1f5f9;
-  --color-sidebar-light: #e2e8f0;
+  --color-sidebar: #f8fafc;
+  --color-sidebar-light: #f1f5f9;
   --color-sidebar-hover: #e2e8f0;
   --color-sidebar-text: #64748b;
-  --color-sidebar-text-hover: #1a1a2e;
+  --color-sidebar-text-hover: #0f172a;
 
   /* 主题色 - 默认蓝色，可由 JS 动态覆盖 */
   --color-primary: #3b82f6;
   --color-primary-light: #60a5fa;
   --color-primary-dark: #2563eb;
 
+  /* 功能色 */
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+  --color-danger: #ef4444;
+  --color-info: #06b6d4;
+
   /* 消息气泡 - 使用主题色变量 */
   --color-bubble-self: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
   --color-bubble-other: #ffffff;
 
-  /* 阴影 - 更精致的阴影 */
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
-  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-  --shadow-glow: 0 0 20px rgba(59, 130, 246, 0.15);
+  /* 聊天区域背景 */
+  --color-chat-bg: #f8fafc;
 
-  /* 圆角 */
+  /* 阴影 - 更精致的阴影 */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.03);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.06), 0 2px 4px -2px rgba(0, 0, 0, 0.04);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.04);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+  --shadow-2xl: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
+  --shadow-glow: 0 0 20px rgba(59, 130, 246, 0.12);
+  --shadow-inner: inset 0 2px 4px 0 rgba(0, 0, 0, 0.04);
+
+  /* 圆角 - 统一体系 */
+  --radius-xs: 4px;
   --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 18px;
-  --radius-2xl: 24px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-3xl: 24px;
+  --radius-full: 9999px;
+
+  /* 过渡时间 */
+  --transition-fast: 0.15s;
+  --transition-normal: 0.2s;
+  --transition-slow: 0.3s;
 }
 
 .dark {
-  --color-bg-primary: #1a1a2e;
-  --color-bg-secondary: #232336;
-  --color-bg-tertiary: #16162a;
+  /* 背景色 - 深色模式更温和 */
+  --color-bg-primary: #18181b;
+  --color-bg-secondary: #1f1f23;
+  --color-bg-tertiary: #131316;
+  --color-bg-hover: #27272a;
 
-  --color-text-primary: #f1f5f9;
-  --color-text-secondary: #94a3b8;
-  --color-text-muted: #64748b;
+  /* 文字色 - 深色模式更好对比 */
+  --color-text-primary: #fafafa;
+  --color-text-secondary: #a1a1aa;
+  --color-text-muted: #71717a;
+  --color-text-disabled: #52525b;
 
-  --color-border: #2d2d44;
-  --color-border-light: #252540;
+  /* 边框 */
+  --color-border: #27272a;
+  --color-border-light: #1f1f23;
+  --color-border-focus: rgba(96, 165, 250, 0.5);
 
   /* 深色模式侧边栏 */
-  --color-sidebar: #12121f;
-  --color-sidebar-light: #1e1e2d;
-  --color-sidebar-hover: #2a2a3d;
-  --color-sidebar-text: #94a3b8;
-  --color-sidebar-text-hover: #f1f5f9;
+  --color-sidebar: #131316;
+  --color-sidebar-light: #18181b;
+  --color-sidebar-hover: #27272a;
+  --color-sidebar-text: #a1a1aa;
+  --color-sidebar-text-hover: #fafafa;
 
-  --color-bubble-other: #2d2d44;
+  /* 消息气泡 */
+  --color-bubble-other: #27272a;
 
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.2);
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -2px rgba(0, 0, 0, 0.2);
-  --shadow-glow: 0 0 20px rgba(59, 130, 246, 0.25);
+  /* 聊天区域背景 */
+  --color-chat-bg: #131316;
+
+  /* 阴影 - 深色模式用边框代替阴影效果 */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.4), 0 4px 6px -4px rgba(0, 0, 0, 0.3);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.4), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+  --shadow-2xl: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+  --shadow-glow: 0 0 20px rgba(96, 165, 250, 0.2);
+  --shadow-inner: inset 0 2px 4px 0 rgba(0, 0, 0, 0.2);
 }
 
 /* 基础样式 */
@@ -240,11 +276,11 @@ body {
 .message-bubble {
   @apply relative inline-block text-sm leading-relaxed;
   padding: 10px 14px;
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-2xl);
   word-wrap: break-word;
   word-break: break-word;
   max-width: 100%;
-  transition: transform 0.15s ease;
+  transition: all var(--transition-fast) ease;
 }
 
 .message-bubble:hover {
@@ -255,7 +291,11 @@ body {
   @apply text-white;
   background: var(--color-bubble-self);
   border-bottom-right-radius: var(--radius-sm);
-  box-shadow: 0 2px 12px color-mix(in srgb, var(--color-primary) 20%, transparent);
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--color-primary) 25%, transparent);
+}
+
+.message-bubble-self:hover {
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--color-primary) 30%, transparent);
 }
 
 .message-bubble-other {
@@ -263,11 +303,20 @@ body {
   color: var(--color-text-primary);
   border-bottom-left-radius: var(--radius-sm);
   box-shadow: var(--shadow-sm);
-  border: 1px solid var(--color-border-light);
+  border: 1px solid var(--color-border);
+}
+
+.message-bubble-other:hover {
+  box-shadow: var(--shadow-md);
 }
 
 .dark .message-bubble-other {
-  border-color: transparent;
+  border-color: var(--color-border);
+  box-shadow: none;
+}
+
+.dark .message-bubble-other:hover {
+  background-color: #2f2f35;
 }
 
 /* ============================================
@@ -275,23 +324,36 @@ body {
    ============================================ */
 
 .input {
-  @apply w-full transition-all duration-200;
+  @apply w-full;
   padding: 10px 14px;
   border-radius: var(--radius-lg);
   background-color: var(--color-bg-primary);
   border: 1.5px solid var(--color-border);
   color: var(--color-text-primary);
   font-size: 14px;
+  transition: border-color var(--transition-fast) ease,
+              box-shadow var(--transition-fast) ease,
+              background-color var(--transition-fast) ease;
+}
+
+.input:hover:not(:focus) {
+  border-color: var(--color-text-muted);
 }
 
 .input:focus {
   outline: none;
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 12%, transparent);
 }
 
 .input::placeholder {
   color: var(--color-text-muted);
+}
+
+.input:disabled {
+  background-color: var(--color-bg-secondary);
+  color: var(--color-text-disabled);
+  cursor: not-allowed;
 }
 
 .input-search {
@@ -467,26 +529,32 @@ body {
 
 .nav-item {
   @apply relative flex items-center justify-center cursor-pointer;
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   border-radius: var(--radius-lg);
   color: var(--color-sidebar-text);
-  transition: all 0.2s ease;
+  transition: all var(--transition-normal) ease;
 }
 
 .nav-item:hover {
   color: var(--color-sidebar-text-hover);
   background-color: var(--color-sidebar-hover);
+  transform: scale(1.02);
+}
+
+.nav-item:active {
+  transform: scale(0.98);
 }
 
 .nav-item-active {
   color: white !important;
   background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--color-primary) 30%, transparent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--color-primary) 35%, transparent);
 }
 
 .nav-item-active:hover {
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
+  background: linear-gradient(135deg, var(--color-primary-light) 0%, var(--color-primary) 100%);
+  transform: scale(1.02);
 }
 
 /* ============================================
@@ -496,40 +564,48 @@ body {
 .conversation-item {
   @apply flex items-center gap-3 cursor-pointer;
   position: relative;
-  padding: 12px 16px;
+  padding: 12px 14px;
   margin: 2px 8px;
   border-radius: var(--radius-lg);
-  transition: all 0.15s ease;
+  transition: all var(--transition-fast) ease;
   overflow: hidden;
+  border: 1px solid transparent;
 }
 
 /* 精简模式 - 紧凑的会话列表 */
 .conversation-item-compact {
-  padding: 8px 12px;
+  padding: 10px 12px;
   margin: 1px 6px;
   gap: 10px;
 }
 
 /* 极简模式 - 最紧凑的会话列表 */
 .conversation-item-minimal {
-  padding: 5px 10px;
-  margin: 0 4px;
+  padding: 6px 10px;
+  margin: 1px 4px;
   gap: 8px;
 }
 
 .conversation-item:hover {
-  background-color: var(--color-bg-primary);
+  background-color: var(--color-bg-hover);
 }
 
 .conversation-item-active {
-  background-color: rgba(59, 130, 246, 0.1);
-  box-shadow: var(--shadow-sm);
-  border: 1px solid rgba(59, 130, 246, 0.2);
+  background-color: color-mix(in srgb, var(--color-primary) 8%, transparent);
+  border-color: color-mix(in srgb, var(--color-primary) 15%, transparent);
+}
+
+.conversation-item-active:hover {
+  background-color: color-mix(in srgb, var(--color-primary) 12%, transparent);
 }
 
 .dark .conversation-item-active {
-  background-color: rgba(59, 130, 246, 0.15);
-  border-color: rgba(59, 130, 246, 0.3);
+  background-color: color-mix(in srgb, var(--color-primary) 15%, transparent);
+  border-color: color-mix(in srgb, var(--color-primary) 25%, transparent);
+}
+
+.dark .conversation-item-active:hover {
+  background-color: color-mix(in srgb, var(--color-primary) 20%, transparent);
 }
 
 .conversation-item-active::before {
@@ -538,10 +614,10 @@ body {
   left: 0;
   top: 50%;
   transform: translateY(-50%);
-  width: 4px;
-  height: 70%;
+  width: 3px;
+  height: 60%;
   background: linear-gradient(180deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
-  border-radius: 0 4px 4px 0;
+  border-radius: 0 3px 3px 0;
 }
 
 /* 修复 flex 容器中文本换行问题 */

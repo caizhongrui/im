@@ -1,24 +1,24 @@
 <template>
   <div class="flex w-full h-full">
     <!-- 会话列表面板 -->
-    <div :class="['bg-white dark:bg-sidebar-light flex flex-col shrink-0 border-r border-border dark:border-border-dark', isMinimal ? 'w-56' : isCompact ? 'w-64' : 'w-72']">
+    <div :class="['bg-bg-secondary dark:bg-sidebar-light flex flex-col shrink-0 border-r border-border dark:border-border-dark', isMinimal ? 'w-56' : isCompact ? 'w-64' : 'w-[280px]']">
       <!-- 搜索框 -->
-      <div class="p-3 relative">
+      <div class="px-3 py-3 relative">
         <div class="relative">
           <input
             v-model="searchKeyword"
             type="text"
-            class="input input-search pr-8"
+            class="input input-search pr-8 h-9 text-sm"
             placeholder="搜索聊天记录"
             @focus="showSearchDropdown = true"
           />
-          <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
           <!-- 清除按钮 -->
           <button
             v-if="searchKeyword"
-            class="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-text-muted hover:text-text-secondary"
+            class="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-text-muted hover:text-text-secondary transition-colors"
             @click="clearSearch"
           >
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -175,13 +175,13 @@
       <div class="flex-1 flex flex-col min-w-0">
       <template v-if="currentConversation">
         <!-- 聊天头部 -->
-        <header class="bg-white dark:bg-sidebar-light border-b border-border dark:border-border-dark shrink-0">
-          <div class="h-14 px-5 flex items-center justify-between">
+        <header class="bg-white/80 dark:bg-sidebar-light/80 backdrop-blur-sm border-b border-border dark:border-border-dark shrink-0">
+          <div class="h-[56px] px-5 flex items-center justify-between">
             <div class="flex items-center gap-3">
-              <h2 class="text-base font-medium text-text-primary dark:text-text-primary-dark">
+              <h2 class="text-[15px] font-semibold text-text-primary dark:text-text-primary-dark">
                 {{ currentConversation.name }}
               </h2>
-              <span v-if="currentConversation.type === 'GROUP'" class="text-xs text-text-muted bg-panel dark:bg-sidebar px-2 py-0.5 rounded">
+              <span v-if="currentConversation.type === 'GROUP'" class="text-xs text-text-muted bg-bg-tertiary dark:bg-sidebar px-2 py-0.5 rounded-full font-medium">
                 {{ currentConversation.memberCount || 0 }}人
               </span>
             </div>

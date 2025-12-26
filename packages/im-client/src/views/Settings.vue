@@ -1,8 +1,8 @@
 <template>
-  <div class="flex-1 overflow-y-auto bg-gray-50 dark:bg-gray-900">
+  <div class="flex-1 overflow-y-auto bg-bg-tertiary dark:bg-bg-tertiary">
     <div class="max-w-2xl mx-auto py-8 px-6">
       <!-- 页面标题 -->
-      <h1 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">设置</h1>
+      <h1 class="text-2xl font-bold text-text-primary dark:text-text-primary-dark mb-8">设置</h1>
 
       <!-- 外观设置 -->
       <section class="settings-card">
@@ -448,21 +448,33 @@ const syncHistoryMessages = async () => {
 <style scoped>
 /* 设置卡片 */
 .settings-card {
-  @apply bg-white dark:bg-gray-800 rounded-xl mb-4 overflow-hidden;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  @apply rounded-xl mb-5 overflow-hidden;
+  background-color: var(--color-bg-primary);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--color-border-light);
+}
+
+.dark .settings-card {
+  border-color: var(--color-border);
 }
 
 .settings-header {
-  @apply flex items-center gap-2 px-5 py-3 border-b border-gray-100 dark:border-gray-700;
+  @apply flex items-center gap-2.5 px-5 py-3.5;
   color: var(--color-primary);
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.dark .settings-header {
+  border-color: var(--color-border);
 }
 
 .settings-header h2 {
-  @apply text-sm font-semibold text-gray-900 dark:text-white;
+  @apply text-sm font-semibold;
+  color: var(--color-text-primary);
 }
 
 .settings-content {
-  @apply px-5 py-4 space-y-4;
+  @apply px-5 py-5 space-y-5;
 }
 
 .settings-row {
@@ -474,34 +486,39 @@ const syncHistoryMessages = async () => {
 }
 
 .settings-title {
-  @apply text-sm font-medium text-gray-900 dark:text-white;
+  @apply text-sm font-medium;
+  color: var(--color-text-primary);
 }
 
 .settings-desc {
-  @apply text-xs text-gray-500 dark:text-gray-400 mt-0.5;
+  @apply text-xs mt-1;
+  color: var(--color-text-secondary);
 }
 
 /* 颜色选择按钮 */
 .color-btn {
-  @apply w-8 h-8 rounded-lg flex items-center justify-center transition-all cursor-pointer border-0;
+  @apply w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer border-0;
+  transition: all var(--transition-fast) ease;
 }
 
 .color-btn:hover {
-  transform: scale(1.1);
+  transform: scale(1.08);
+  box-shadow: var(--shadow-md);
 }
 
 .color-btn-active {
-  @apply ring-2 ring-offset-2 ring-gray-400 dark:ring-gray-500;
-  transform: scale(1.1);
+  transform: scale(1.08);
+  box-shadow: 0 0 0 3px var(--color-bg-primary), 0 0 0 5px currentColor;
 }
 
 /* 自定义颜色选择器 */
 .color-picker {
-  @apply w-8 h-8 rounded-lg cursor-pointer border-2 border-dashed border-gray-300 dark:border-gray-500;
+  @apply w-9 h-9 rounded-xl cursor-pointer;
   -webkit-appearance: none;
   appearance: none;
   padding: 0;
   background: transparent;
+  border: 2px dashed var(--color-border);
 }
 
 .color-picker::-webkit-color-swatch-wrapper {
@@ -517,35 +534,45 @@ const syncHistoryMessages = async () => {
 }
 
 .color-picker:hover {
-  @apply border-gray-400 dark:border-gray-400;
+  border-color: var(--color-text-muted);
 }
 
 /* 主题模式按钮 */
 .theme-mode-btn {
-  @apply flex-1 py-2.5 px-3 rounded-lg text-sm text-center transition-all;
-  @apply border border-gray-200 dark:border-gray-600;
-  @apply text-gray-600 dark:text-gray-400;
-  @apply hover:border-gray-300 dark:hover:border-gray-500;
-  @apply flex items-center justify-center gap-1.5;
+  @apply flex-1 py-2.5 px-3 rounded-xl text-sm text-center;
+  @apply flex items-center justify-center gap-2;
+  border: 1.5px solid var(--color-border);
+  color: var(--color-text-secondary);
+  transition: all var(--transition-fast) ease;
+}
+
+.theme-mode-btn:hover {
+  border-color: var(--color-text-muted);
+  background-color: var(--color-bg-hover);
 }
 
 .theme-mode-btn-active {
   border-color: var(--color-primary);
-  background-color: color-mix(in srgb, var(--color-primary) 10%, transparent);
+  background-color: color-mix(in srgb, var(--color-primary) 8%, transparent);
   color: var(--color-primary);
 }
 
 /* 显示模式按钮 */
 .display-mode-btn {
-  @apply flex-1 py-2 px-3 rounded-lg text-sm text-center transition-all;
-  @apply border border-gray-200 dark:border-gray-600;
-  @apply text-gray-600 dark:text-gray-400;
-  @apply hover:border-gray-300 dark:hover:border-gray-500;
+  @apply flex-1 py-2.5 px-3 rounded-xl text-sm text-center;
+  border: 1.5px solid var(--color-border);
+  color: var(--color-text-secondary);
+  transition: all var(--transition-fast) ease;
+}
+
+.display-mode-btn:hover {
+  border-color: var(--color-text-muted);
+  background-color: var(--color-bg-hover);
 }
 
 .display-mode-btn-active {
   border-color: var(--color-primary);
-  background-color: color-mix(in srgb, var(--color-primary) 10%, transparent);
+  background-color: color-mix(in srgb, var(--color-primary) 8%, transparent);
   color: var(--color-primary);
 }
 
@@ -559,14 +586,16 @@ const syncHistoryMessages = async () => {
 }
 
 .toggle-slider {
-  @apply absolute inset-0 rounded-full transition-colors;
-  @apply bg-gray-300 dark:bg-gray-600;
+  @apply absolute inset-0 rounded-full;
+  background-color: var(--color-border);
+  transition: all var(--transition-normal) ease;
 }
 
 .toggle-slider::before {
   content: '';
-  @apply absolute w-5 h-5 left-0.5 bottom-0.5 bg-white rounded-full transition-transform;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  @apply absolute w-5 h-5 left-0.5 bottom-0.5 bg-white rounded-full;
+  box-shadow: var(--shadow-sm);
+  transition: all var(--transition-normal) ease;
 }
 
 .toggle input:checked + .toggle-slider {
