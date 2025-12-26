@@ -1,0 +1,266 @@
+// 用户相关类型
+export interface User {
+  id: number
+  username: string
+  nickname: string
+  avatar: string
+  email: string
+  phone: string
+  signature?: string
+  status: UserStatus
+  online?: boolean
+  settings?: string  // JSON格式的用户配置
+  lastLoginTime: string
+  createdAt: string
+  updatedAt: string
+}
+
+// 显示模式
+export type DisplayMode = 'normal' | 'compact' | 'minimal'
+
+// 用户设置配置
+export interface UserSettings {
+  theme: string          // 主题色：支持任意 hex 颜色（如 #3b82f6）
+  darkMode: boolean      // 深色模式
+  displayMode: DisplayMode  // 显示模式：normal-正常, compact-精简, minimal-极简
+  notification: boolean  // 桌面通知
+  sound: boolean         // 消息声音
+}
+
+// 默认用户设置
+export const DEFAULT_USER_SETTINGS: UserSettings = {
+  theme: '#3b82f6',     // 天空蓝
+  darkMode: false,
+  displayMode: 'normal',
+  notification: true,
+  sound: true,
+}
+
+export enum UserStatus {
+  ACTIVE = 'ACTIVE',
+  DISABLED = 'DISABLED',
+  DELETED = 'DELETED'
+}
+
+// 会话相关类型
+export interface Conversation {
+  id: number
+  type: ConversationType
+  name: string
+  avatar: string
+  ownerId: number
+  targetId?: number  // 私聊对方ID或群组ID
+  online?: boolean   // 私聊对方是否在线
+  lastMessage: Message | null
+  lastMessageTime: string
+  unreadCount: number
+  isPinned: boolean
+  isMuted: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export enum ConversationType {
+  PRIVATE = 'PRIVATE',
+  GROUP = 'GROUP',
+  PROJECT = 'PROJECT'
+}
+
+// 消息相关类型
+export interface Message {
+  id: number
+  conversationId: number
+  senderId: number
+  senderName?: string
+  senderAvatar?: string
+  sender?: User  // 可选，兼容旧代码
+  type: MessageType
+  content: string
+  replyToId: number | null
+  replyTo?: Message  // 回复的消息
+  atUserIds: number[]
+  status: MessageStatus
+  sendTime: string
+  createdAt: string
+  updatedAt?: string
+  isNew?: boolean  // 前端标记新消息动画
+}
+
+export enum MessageType {
+  TEXT = 'TEXT',
+  IMAGE = 'IMAGE',
+  FILE = 'FILE',
+  CODE = 'CODE',
+  SYSTEM = 'SYSTEM',
+  REVOKED = 'REVOKED'
+}
+
+export enum MessageStatus {
+  SENDING = 'SENDING',
+  SENT = 'SENT',
+  DELIVERED = 'DELIVERED',
+  READ = 'READ',
+  REVOKED = 'REVOKED',
+  FAILED = 'FAILED'
+}
+
+// 群组相关类型
+export interface Group {
+  id: number
+  name: string
+  avatar: string
+  description: string
+  ownerId: number
+  owner: User
+  type: GroupType
+  maxMembers: number
+  memberCount: number
+  projectId: number | null
+  createdAt: string
+  updatedAt: string
+}
+
+export enum GroupType {
+  NORMAL = 'NORMAL',
+  PROJECT = 'PROJECT'
+}
+
+export interface GroupMember {
+  userId: number
+  nickname: string      // 用户昵称
+  avatar: string
+  role: GroupMemberRole
+  groupNickname?: string  // 群内昵称
+  joinTime: string
+  online?: boolean       // 在线状态
+}
+
+export enum GroupMemberRole {
+  OWNER = 'OWNER',
+  ADMIN = 'ADMIN',
+  MEMBER = 'MEMBER'
+}
+
+// 群组共享文件类型
+export interface GroupFile {
+  id: number
+  groupId: number
+  fileId: number
+  uploaderId: number
+  uploaderName?: string
+  uploaderAvatar?: string
+  description?: string
+  downloadCount: number
+  fileName: string
+  fileSize: number
+  fileType: string
+  fileUrl: string
+  createdAt: string
+}
+
+// 文件相关类型
+export interface FileInfo {
+  id: number
+  name: string
+  originalName: string
+  size: number
+  type: string
+  path: string
+  url: string
+  uploaderId: number
+  createdAt: string
+}
+
+// 代码片段类型
+export interface CodeSnippet {
+  id: number
+  messageId: number
+  language: string
+  code: string
+  title: string
+  createdAt: string
+}
+
+// API 响应类型
+export interface ApiResponse<T = any> {
+  code: number
+  message: string
+  data: T
+  timestamp: number
+}
+
+export interface PageResult<T> {
+  list: T[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
+// WebSocket 消息类型
+export interface WSMessage<T = any> {
+  type: WSMessageType
+  data: T
+  timestamp: number
+  seq: number
+}
+
+export enum WSMessageType {
+  MESSAGE = 'MESSAGE',
+  ACK = 'ACK',
+  PING = 'PING',
+  PONG = 'PONG',
+  NOTIFY = 'NOTIFY',
+  TYPING = 'TYPING',
+  READ = 'READ',
+  ONLINE = 'ONLINE',
+  OFFLINE = 'OFFLINE',
+  FRIEND_REQUEST = 'FRIEND_REQUEST',
+  FRIEND_ACCEPTED = 'FRIEND_ACCEPTED',
+  FRIEND_REJECTED = 'FRIEND_REJECTED',
+  GROUP_EVENT = 'GROUP_EVENT',
+  REVOKE = 'REVOKE'
+}
+
+// 群组事件类型
+export type GroupEventType =
+  | 'GROUP_UPDATED'
+  | 'GROUP_MEMBER_ADDED'
+  | 'GROUP_MEMBER_REMOVED'
+  | 'GROUP_MEMBER_LEFT'
+  | 'GROUP_DISSOLVED'
+
+// 开放平台相关类型
+export interface OAuthClient {
+  id: number
+  clientId: string
+  name: string
+  description: string
+  logo: string
+  homepageUrl: string
+  callbackUrls: string[]
+  ownerId: number
+  status: OAuthClientStatus
+  scopes: string[]
+  createdAt: string
+  updatedAt: string
+}
+
+export enum OAuthClientStatus {
+  PENDING = 'PENDING',
+  APPROVED = 'APPROVED',
+  REJECTED = 'REJECTED',
+  DISABLED = 'DISABLED'
+}
+
+export interface ApiCallLog {
+  id: number
+  clientId: string
+  userId: number
+  apiPath: string
+  method: string
+  responseCode: number
+  responseTime: number
+  ipAddress: string
+  createdAt: string
+}

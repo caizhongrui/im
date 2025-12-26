@@ -1,0 +1,371 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================
+   HuLa 风格全局样式
+   ============================================ */
+
+:root {
+  /* 明亮主题变量 */
+  --color-bg-primary: #ffffff;
+  --color-bg-secondary: #f5f5f5;
+  --color-bg-tertiary: #eaeaea;
+  --color-text-primary: #1f1f1f;
+  --color-text-secondary: #8c8c8c;
+  --color-text-muted: #bfbfbf;
+  --color-border: #e8e8e8;
+  --color-sidebar: #2b2b2b;
+  --color-sidebar-light: #3a3a3a;
+  --color-primary: #0b88f5;
+  --color-primary-hover: #36a5ff;
+  --color-bubble-self: #0b88f5;
+  --color-bubble-other: #ffffff;
+  --shadow-soft: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.dark {
+  /* 暗黑主题变量 */
+  --color-bg-primary: #1e1e1e;
+  --color-bg-secondary: #2d2d2d;
+  --color-bg-tertiary: #1a1a1a;
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #a0a0a0;
+  --color-text-muted: #666666;
+  --color-border: #404040;
+  --color-sidebar: #1e1e1e;
+  --color-sidebar-light: #3a3a3a;
+  --color-bubble-other: #3a3a3a;
+  --shadow-soft: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+/* 基础样式 */
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+               'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Helvetica,
+               Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+}
+
+/* 滚动条样式 - HuLa 风格 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: rgba(0, 0, 0, 0.15);
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(0, 0, 0, 0.25);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.15);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.25);
+}
+
+/* 文字选择颜色 */
+::selection {
+  background-color: rgba(11, 136, 245, 0.3);
+}
+
+/* ============================================
+   组件样式
+   ============================================ */
+
+/* 头像 */
+.avatar {
+  @apply relative w-10 h-10 rounded-full bg-gradient-to-br from-primary-400 to-primary-600
+         flex items-center justify-center text-white font-medium text-sm select-none;
+}
+
+.avatar-lg {
+  @apply w-12 h-12 text-base;
+}
+
+.avatar-xl {
+  @apply w-14 h-14 text-lg;
+}
+
+/* 在线状态指示器 */
+.status-indicator {
+  @apply absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-white;
+}
+
+.dark .status-indicator {
+  @apply border-gray-800;
+}
+
+.status-online {
+  @apply bg-green-500;
+}
+
+.status-offline {
+  @apply bg-gray-400;
+}
+
+.status-busy {
+  @apply bg-red-500;
+}
+
+.status-away {
+  @apply bg-yellow-500;
+}
+
+/* 消息气泡 */
+.message-bubble {
+  @apply relative inline-block rounded-2xl px-4 py-2.5 text-sm leading-relaxed;
+  word-wrap: break-word;
+  word-break: break-word;
+}
+
+.message-bubble-self {
+  @apply text-white rounded-br-md;
+  background-color: var(--color-bubble-self);
+  box-shadow: 0 1px 2px rgba(11, 136, 245, 0.2);
+}
+
+.message-bubble-other {
+  @apply rounded-bl-md shadow-sm;
+  background-color: var(--color-bubble-other);
+  color: var(--color-text-primary);
+}
+
+/* 消息时间戳 */
+.message-time {
+  @apply text-xs mt-1;
+  color: var(--color-text-muted);
+}
+
+/* 消息状态图标 */
+.message-status {
+  @apply inline-flex items-center gap-1 text-xs;
+  color: var(--color-text-muted);
+}
+
+/* 输入框 */
+.input {
+  @apply w-full py-2.5 rounded-lg
+         focus:outline-none focus:border-primary-500
+         focus:ring-2 focus:ring-primary-500/20 transition-all duration-200;
+  padding-left: 1rem;
+  padding-right: 1rem;
+  background-color: var(--color-bg-primary);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+}
+
+.input::placeholder {
+  color: var(--color-text-muted);
+}
+
+/* 带左侧图标的输入框 */
+.input.pl-10 {
+  padding-left: 2.5rem;
+}
+
+/* 带右侧图标的输入框 */
+.input.pr-10 {
+  padding-right: 2.5rem;
+}
+
+.input-search {
+  @apply border-transparent focus:border-primary-500;
+  padding-left: 2.5rem;
+  background-color: var(--color-bg-secondary);
+}
+
+.input-search:focus {
+  background-color: var(--color-bg-primary);
+}
+
+/* 按钮 */
+.btn {
+  @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-medium
+         transition-all duration-200 select-none
+         disabled:opacity-50 disabled:cursor-not-allowed;
+}
+
+.btn-primary {
+  @apply bg-primary-500 text-white hover:bg-primary-400 active:bg-primary-600
+         shadow-sm hover:shadow-md;
+}
+
+.btn-secondary {
+  @apply hover:bg-gray-200 active:bg-gray-300;
+  background-color: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+}
+
+.dark .btn-secondary {
+  @apply hover:bg-gray-700;
+}
+
+.btn-ghost {
+  @apply bg-transparent;
+  color: var(--color-text-secondary);
+}
+
+.btn-ghost:hover {
+  background-color: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+}
+
+.btn-danger {
+  @apply bg-red-500 text-white hover:bg-red-400 active:bg-red-600;
+}
+
+.btn-icon {
+  @apply p-2 rounded-lg transition-colors;
+  color: var(--color-text-secondary);
+}
+
+.btn-icon:hover {
+  color: var(--color-text-primary);
+  background-color: var(--color-bg-secondary);
+}
+
+/* 徽章 */
+.badge {
+  @apply absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1
+         bg-red-500 text-white text-xs font-medium rounded-full
+         flex items-center justify-center shadow-sm;
+}
+
+.badge-dot {
+  @apply absolute top-0 right-0 w-2.5 h-2.5 bg-red-500 rounded-full;
+}
+
+/* 卡片 */
+.card {
+  @apply rounded-xl;
+  background-color: var(--color-bg-primary);
+  box-shadow: var(--shadow-soft);
+}
+
+/* 分割线 */
+.divider {
+  @apply h-px;
+  background-color: var(--color-border);
+}
+
+/* 工具栏按钮 */
+.toolbar-btn {
+  @apply p-2 rounded-lg hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-all duration-200;
+  color: var(--color-text-secondary);
+}
+
+.toolbar-btn:hover {
+  @apply text-primary-500;
+}
+
+/* 导航项 */
+.nav-item {
+  @apply relative w-12 h-12 flex items-center justify-center rounded-xl
+         text-gray-400 hover:text-white transition-all duration-200 cursor-pointer;
+}
+
+.nav-item:hover {
+  background-color: var(--color-sidebar-light);
+}
+
+.nav-item-active {
+  @apply text-white bg-primary-500 hover:bg-primary-500;
+}
+
+/* 会话列表项 */
+.conversation-item {
+  @apply flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors duration-150;
+}
+
+.conversation-item:hover {
+  background-color: var(--color-bg-primary);
+}
+
+.conversation-item-active {
+  background-color: var(--color-bg-primary);
+  box-shadow: var(--shadow-soft);
+}
+
+/* 下拉菜单 */
+.dropdown {
+  @apply absolute rounded-xl overflow-hidden z-50 animate-fade-in;
+  background-color: var(--color-bg-primary);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.dropdown-item {
+  @apply flex items-center gap-3 px-4 py-2.5 text-sm cursor-pointer transition-colors;
+  color: var(--color-text-primary);
+}
+
+.dropdown-item:hover {
+  background-color: var(--color-bg-secondary);
+}
+
+/* 提示框 */
+.tooltip {
+  @apply absolute px-2 py-1 text-white text-xs rounded-md
+         whitespace-nowrap z-50 opacity-0 invisible transition-all duration-200;
+  background-color: var(--color-sidebar);
+}
+
+.tooltip-visible {
+  @apply opacity-100 visible;
+}
+
+/* ============================================
+   动画效果
+   ============================================ */
+
+/* 淡入效果 */
+.animate-fade-in {
+  animation: fadeIn 0.2s ease-out;
+}
+
+/* 滑入效果 */
+.animate-slide-up {
+  animation: slideUp 0.3s ease-out;
+}
+
+.animate-slide-right {
+  animation: slideRight 0.3s ease-out;
+}
+
+/* 骨架屏加载动画 */
+.skeleton {
+  @apply rounded animate-pulse;
+  background-color: var(--color-bg-secondary);
+}
+
+/* 消息发送动画 */
+.message-sending {
+  @apply opacity-70;
+}
+
+/* hover 效果增强 */
+.hover-lift {
+  @apply transition-transform duration-200 hover:-translate-y-0.5;
+}
+
+/* ============================================
+   响应式断点
+   ============================================ */
+
+@media (max-width: 768px) {
+  /* 移动端消息宽度由父级 max-w 控制 */
+}

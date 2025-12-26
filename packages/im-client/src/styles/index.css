@@ -1,0 +1,912 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================
+   天和·灵通 - 精致现代风格
+   ============================================ */
+
+/* 禁用文本选择和拖拽（桌面应用常见设置） */
+body {
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+}
+
+/* 可选择的文本区域 */
+.selectable {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* 自定义标题栏拖拽区域 */
+.titlebar {
+  -webkit-app-region: drag;
+}
+
+.titlebar button,
+.titlebar a,
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* ============================================
+   主题变量 - 精致配色
+   ============================================ */
+
+:root {
+  /* 背景色 - 更柔和的层次 */
+  --color-bg-primary: #ffffff;
+  --color-bg-secondary: #f8f9fa;
+  --color-bg-tertiary: #f0f2f5;
+
+  /* 文字色 - 更好的对比度 */
+  --color-text-primary: #1a1a2e;
+  --color-text-secondary: #64748b;
+  --color-text-muted: #94a3b8;
+
+  /* 边框 */
+  --color-border: #e2e8f0;
+  --color-border-light: #f1f5f9;
+
+  /* 侧边栏 - 浅色模式使用浅色 */
+  --color-sidebar: #f1f5f9;
+  --color-sidebar-light: #e2e8f0;
+  --color-sidebar-hover: #e2e8f0;
+  --color-sidebar-text: #64748b;
+  --color-sidebar-text-hover: #1a1a2e;
+
+  /* 主题色 - 默认蓝色，可由 JS 动态覆盖 */
+  --color-primary: #3b82f6;
+  --color-primary-light: #60a5fa;
+  --color-primary-dark: #2563eb;
+
+  /* 消息气泡 - 使用主题色变量 */
+  --color-bubble-self: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
+  --color-bubble-other: #ffffff;
+
+  /* 阴影 - 更精致的阴影 */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  --shadow-glow: 0 0 20px rgba(59, 130, 246, 0.15);
+
+  /* 圆角 */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-2xl: 24px;
+}
+
+.dark {
+  --color-bg-primary: #1a1a2e;
+  --color-bg-secondary: #232336;
+  --color-bg-tertiary: #16162a;
+
+  --color-text-primary: #f1f5f9;
+  --color-text-secondary: #94a3b8;
+  --color-text-muted: #64748b;
+
+  --color-border: #2d2d44;
+  --color-border-light: #252540;
+
+  /* 深色模式侧边栏 */
+  --color-sidebar: #12121f;
+  --color-sidebar-light: #1e1e2d;
+  --color-sidebar-hover: #2a2a3d;
+  --color-sidebar-text: #94a3b8;
+  --color-sidebar-text-hover: #f1f5f9;
+
+  --color-bubble-other: #2d2d44;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.2);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -2px rgba(0, 0, 0, 0.2);
+  --shadow-glow: 0 0 20px rgba(59, 130, 246, 0.25);
+}
+
+/* 基础样式 */
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI',
+               'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+               'Helvetica Neue', Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* ============================================
+   精致滚动条
+   ============================================ */
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: rgba(0, 0, 0, 0.12);
+  border-radius: 10px;
+  transition: background-color 0.2s;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(0, 0, 0, 0.2);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.2);
+}
+
+/* 文字选择颜色 */
+::selection {
+  background-color: rgba(59, 130, 246, 0.25);
+}
+
+/* ============================================
+   头像组件 - 精致渐变
+   ============================================ */
+
+.avatar {
+  @apply relative flex items-center justify-center text-white font-semibold select-none;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  font-size: 15px;
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.25);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.avatar:hover {
+  transform: scale(1.02);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.35);
+}
+
+.avatar img {
+  @apply w-full h-full object-cover rounded-full;
+}
+
+.avatar-lg {
+  width: 44px;
+  height: 44px;
+  font-size: 16px;
+}
+
+.avatar-md {
+  width: 36px;
+  height: 36px;
+  font-size: 14px;
+}
+
+.avatar-sm {
+  width: 32px;
+  height: 32px;
+  font-size: 12px;
+}
+
+.avatar-xs {
+  width: 26px;
+  height: 26px;
+  font-size: 10px;
+}
+
+/* 在线状态指示器 - 精致动画 */
+.status-indicator {
+  @apply absolute;
+  bottom: 1px;
+  right: 1px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2.5px solid var(--color-bg-primary);
+  transition: all 0.3s ease;
+}
+
+.status-online {
+  background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+  box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.4);
+  animation: pulse-online 2s infinite;
+}
+
+@keyframes pulse-online {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.4); }
+  50% { box-shadow: 0 0 0 4px rgba(34, 197, 94, 0); }
+}
+
+.status-offline {
+  background: #94a3b8;
+}
+
+/* ============================================
+   消息气泡 - 现代精致风格
+   ============================================ */
+
+.message-bubble {
+  @apply relative inline-block text-sm leading-relaxed;
+  padding: 10px 14px;
+  border-radius: var(--radius-xl);
+  word-wrap: break-word;
+  word-break: break-word;
+  max-width: 100%;
+  transition: transform 0.15s ease;
+}
+
+.message-bubble:hover {
+  transform: translateY(-1px);
+}
+
+.message-bubble-self {
+  @apply text-white;
+  background: var(--color-bubble-self);
+  border-bottom-right-radius: var(--radius-sm);
+  box-shadow: 0 2px 12px color-mix(in srgb, var(--color-primary) 20%, transparent);
+}
+
+.message-bubble-other {
+  background-color: var(--color-bubble-other);
+  color: var(--color-text-primary);
+  border-bottom-left-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--color-border-light);
+}
+
+.dark .message-bubble-other {
+  border-color: transparent;
+}
+
+/* ============================================
+   输入框 - 精致现代风格
+   ============================================ */
+
+.input {
+  @apply w-full transition-all duration-200;
+  padding: 10px 14px;
+  border-radius: var(--radius-lg);
+  background-color: var(--color-bg-primary);
+  border: 1.5px solid var(--color-border);
+  color: var(--color-text-primary);
+  font-size: 14px;
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+
+.input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.input-search {
+  padding-left: 40px;
+  background-color: var(--color-bg-secondary);
+  border-color: transparent;
+}
+
+.input-search:focus {
+  background-color: var(--color-bg-primary);
+  border-color: var(--color-primary);
+}
+
+/* ============================================
+   按钮 - 精致交互
+   ============================================ */
+
+.btn {
+  @apply inline-flex items-center justify-center gap-2 font-medium select-none;
+  padding: 10px 18px;
+  border-radius: var(--radius-lg);
+  font-size: 14px;
+  transition: all 0.2s ease;
+}
+
+.btn:disabled {
+  @apply opacity-50 cursor-not-allowed;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
+  color: white;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--color-primary) 25%, transparent);
+}
+
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--color-primary) 35%, transparent);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn-secondary {
+  background-color: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background-color: var(--color-bg-tertiary);
+  border-color: var(--color-border);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background-color: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+}
+
+.btn-danger {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  color: white;
+  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.25);
+}
+
+.btn-danger:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.35);
+}
+
+.btn-sm {
+  padding: 6px 12px;
+  font-size: 13px;
+  border-radius: var(--radius-md);
+}
+
+.btn-icon {
+  @apply flex items-center justify-center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  background: transparent;
+  transition: all 0.2s ease;
+}
+
+.btn-icon:hover {
+  color: var(--color-text-primary);
+  background-color: var(--color-bg-secondary);
+}
+
+/* ============================================
+   徽章 - 精致小巧
+   ============================================ */
+
+.badge {
+  @apply absolute flex items-center justify-center font-semibold;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 11px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  color: white;
+  box-shadow: 0 2px 6px rgba(239, 68, 68, 0.3);
+}
+
+.badge-dot {
+  @apply absolute;
+  top: 0;
+  right: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  box-shadow: 0 0 0 2px var(--color-bg-primary);
+}
+
+/* ============================================
+   卡片 - 精致阴影
+   ============================================ */
+
+.card {
+  background-color: var(--color-bg-primary);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-md);
+  border: 1px solid var(--color-border-light);
+  transition: all 0.2s ease;
+}
+
+.card:hover {
+  box-shadow: var(--shadow-lg);
+}
+
+.dark .card {
+  border-color: var(--color-border);
+}
+
+/* ============================================
+   工具栏按钮
+   ============================================ */
+
+.toolbar-btn {
+  @apply flex items-center justify-center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  transition: all 0.2s ease;
+}
+
+.toolbar-btn:hover {
+  color: var(--color-primary);
+  background-color: color-mix(in srgb, var(--color-primary) 8%, transparent);
+}
+
+.dark .toolbar-btn:hover {
+  background-color: color-mix(in srgb, var(--color-primary) 15%, transparent);
+}
+
+/* ============================================
+   导航项 - 精致交互
+   ============================================ */
+
+.nav-item {
+  @apply relative flex items-center justify-center cursor-pointer;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-lg);
+  color: var(--color-sidebar-text);
+  transition: all 0.2s ease;
+}
+
+.nav-item:hover {
+  color: var(--color-sidebar-text-hover);
+  background-color: var(--color-sidebar-hover);
+}
+
+.nav-item-active {
+  color: white !important;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--color-primary) 30%, transparent);
+}
+
+.nav-item-active:hover {
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
+}
+
+/* ============================================
+   会话列表项 - 精致悬停
+   ============================================ */
+
+.conversation-item {
+  @apply flex items-center gap-3 cursor-pointer;
+  position: relative;
+  padding: 12px 16px;
+  margin: 2px 8px;
+  border-radius: var(--radius-lg);
+  transition: all 0.15s ease;
+  overflow: hidden;
+}
+
+/* 精简模式 - 紧凑的会话列表 */
+.conversation-item-compact {
+  padding: 8px 12px;
+  margin: 1px 6px;
+  gap: 10px;
+}
+
+/* 极简模式 - 最紧凑的会话列表 */
+.conversation-item-minimal {
+  padding: 5px 10px;
+  margin: 0 4px;
+  gap: 8px;
+}
+
+.conversation-item:hover {
+  background-color: var(--color-bg-primary);
+}
+
+.conversation-item-active {
+  background-color: rgba(59, 130, 246, 0.1);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid rgba(59, 130, 246, 0.2);
+}
+
+.dark .conversation-item-active {
+  background-color: rgba(59, 130, 246, 0.15);
+  border-color: rgba(59, 130, 246, 0.3);
+}
+
+.conversation-item-active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 70%;
+  background: linear-gradient(180deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
+  border-radius: 0 4px 4px 0;
+}
+
+/* 修复 flex 容器中文本换行问题 */
+.conversation-item > div {
+  min-width: 0;
+}
+
+/* 确保文本正确截断 */
+.text-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* ============================================
+   下拉菜单 - 精致阴影
+   ============================================ */
+
+.dropdown {
+  @apply absolute z-50;
+  border-radius: var(--radius-lg);
+  background-color: var(--color-bg-primary);
+  border: 1px solid var(--color-border-light);
+  box-shadow: var(--shadow-xl);
+  overflow: hidden;
+  animation: dropdown-in 0.15s ease-out;
+}
+
+@keyframes dropdown-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.dropdown-item {
+  @apply flex items-center gap-3 cursor-pointer;
+  padding: 10px 14px;
+  font-size: 14px;
+  color: var(--color-text-primary);
+  transition: all 0.15s ease;
+  overflow: hidden;
+}
+
+.dropdown-item:hover {
+  background-color: var(--color-bg-secondary);
+}
+
+.dropdown-item > span,
+.dropdown-item > div {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ============================================
+   提示框
+   ============================================ */
+
+.tooltip {
+  @apply absolute px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap z-50;
+  background-color: var(--color-sidebar);
+  color: white;
+  opacity: 0;
+  visibility: hidden;
+  transition: all 0.2s ease;
+  box-shadow: var(--shadow-lg);
+}
+
+.tooltip-visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* ============================================
+   开关组件 - 精致动画
+   ============================================ */
+
+.toggle {
+  @apply relative inline-flex cursor-pointer;
+}
+
+.toggle input {
+  @apply sr-only;
+}
+
+.toggle-slider {
+  @apply relative;
+  width: 44px;
+  height: 24px;
+  background-color: var(--color-bg-tertiary);
+  border-radius: 12px;
+  transition: all 0.3s ease;
+}
+
+.toggle-slider::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+  transition: all 0.3s ease;
+}
+
+.toggle input:checked + .toggle-slider {
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+}
+
+.toggle input:checked + .toggle-slider::before {
+  transform: translateX(20px);
+}
+
+/* ============================================
+   消息列表动画
+   ============================================ */
+
+.message-enter-active {
+  animation: message-in 0.25s ease-out;
+}
+
+.message-leave-active {
+  animation: message-out 0.2s ease-in;
+}
+
+@keyframes message-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes message-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+/* ============================================
+   模态框动画
+   ============================================ */
+
+.modal-enter-active {
+  animation: modal-in 0.2s ease-out;
+}
+
+.modal-leave-active {
+  animation: modal-out 0.15s ease-in;
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes modal-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+/* ============================================
+   Toast 动画
+   ============================================ */
+
+.toast-enter-active {
+  animation: toast-in 0.3s ease-out;
+}
+
+.toast-leave-active {
+  animation: toast-out 0.2s ease-in;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(100%) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes toast-out {
+  from {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(100%) scale(0.9);
+  }
+}
+
+/* ============================================
+   骨架屏
+   ============================================ */
+
+.skeleton {
+  border-radius: var(--radius-md);
+  background: linear-gradient(
+    90deg,
+    var(--color-bg-secondary) 25%,
+    var(--color-bg-tertiary) 50%,
+    var(--color-bg-secondary) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-loading 1.5s infinite;
+}
+
+@keyframes skeleton-loading {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ============================================
+   消息状态
+   ============================================ */
+
+.message-status {
+  @apply flex items-center gap-1 text-xs;
+  color: var(--color-text-muted);
+}
+
+.message-sending {
+  opacity: 0.7;
+}
+
+/* ============================================
+   悬浮效果
+   ============================================ */
+
+.hover-lift {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.hover-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+/* ============================================
+   Flex 容器文本换行修复
+   ============================================ */
+
+.flex > .truncate {
+  min-width: 0;
+}
+
+/* ============================================
+   聊天区域背景
+   ============================================ */
+
+.chat-bg {
+  background-color: var(--color-bg-tertiary);
+  background-image:
+    radial-gradient(circle at 20% 80%, rgba(59, 130, 246, 0.03) 0%, transparent 50%),
+    radial-gradient(circle at 80% 20%, rgba(139, 92, 246, 0.03) 0%, transparent 50%);
+}
+
+.dark .chat-bg {
+  background-image:
+    radial-gradient(circle at 20% 80%, rgba(59, 130, 246, 0.05) 0%, transparent 50%),
+    radial-gradient(circle at 80% 20%, rgba(139, 92, 246, 0.05) 0%, transparent 50%);
+}
+
+/* ============================================
+   分割线
+   ============================================ */
+
+.divider {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--color-border) 20%,
+    var(--color-border) 80%,
+    transparent 100%
+  );
+}
+
+/* ============================================
+   玻璃态效果
+   ============================================ */
+
+.glass {
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.dark .glass {
+  background: rgba(30, 30, 46, 0.8);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+/* ============================================
+   渐变文字
+   ============================================ */
+
+.text-gradient {
+  background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ============================================
+   平滑滚动
+   ============================================ */
+
+.smooth-scroll {
+  scroll-behavior: smooth;
+}
+
+/* ============================================
+   焦点环
+   ============================================ */
+
+.focus-ring:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+}
+
+/* ============================================
+   加载动画
+   ============================================ */
+
+.loading-dots::after {
+  content: '';
+  animation: loading-dots 1.5s infinite;
+}
+
+@keyframes loading-dots {
+  0%, 20% { content: '.'; }
+  40% { content: '..'; }
+  60%, 100% { content: '...'; }
+}

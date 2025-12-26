@@ -1,0 +1,24 @@
+{
+  "name": "im-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "即时通信平台 - 支持 Web、桌面客户端和管理后台",
+  "scripts": {
+    "dev:web": "pnpm --filter im-web dev",
+    "dev:client": "pnpm --filter im-client tauri dev",
+    "dev:admin": "pnpm --filter im-admin-web dev",
+    "build:web": "pnpm --filter im-web build",
+    "build:client": "pnpm --filter im-client tauri build",
+    "build:admin": "pnpm --filter im-admin-web build",
+    "build:all": "pnpm run build:web && pnpm run build:admin",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.3"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "pnpm": ">=8.0.0"
+  }
+}

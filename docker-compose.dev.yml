@@ -1,0 +1,112 @@
+version: '3.8'
+
+# 开发环境配置 - 仅启动基础服务
+# 使用方式: docker compose -f docker-compose.dev.yml up -d
+
+services:
+  # MySQL 数据库
+  mysql:
+    image: mysql:8.0
+    container_name: im-mysql-dev
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root123456
+      MYSQL_DATABASE: im
+      MYSQL_USER: im_user
+      MYSQL_PASSWORD: im_password
+      TZ: Asia/Shanghai
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_dev_data:/var/lib/mysql
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d
+      - ./docker/mysql/conf.d:/etc/mysql/conf.d
+    command: --default-authentication-plugin=mysql_native_password --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    networks:
+      - im-dev-network
+
+  # Redis 缓存
+  redis:
+    image: redis:7-alpine
+    container_name: im-redis-dev
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_dev_data:/data
+    networks:
+      - im-dev-network
+
+  # MinIO 对象存储
+  minio:
+    image: minio/minio:latest
+    container_name: im-minio-dev
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin123
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_dev_data:/data
+    command: server /data --console-address ":9001"
+    networks:
+      - im-dev-network
+
+  # Elasticsearch 搜索引擎
+  elasticsearch:
+    image: elasticsearch:8.11.0
+    container_name: im-elasticsearch-dev
+    restart: unless-stopped
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms256m -Xmx256m
+    ports:
+      - "9200:9200"
+    volumes:
+      - es_dev_data:/usr/share/elasticsearch/data
+    networks:
+      - im-dev-network
+
+  # Adminer - 数据库管理工具
+  adminer:
+    image: adminer:latest
+    container_name: im-adminer-dev
+    restart: unless-stopped
+    ports:
+      - "8088:8080"
+    depends_on:
+      - mysql
+    networks:
+      - im-dev-network
+
+  # Redis Commander - Redis 管理工具
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: im-redis-commander-dev
+    restart: unless-stopped
+    environment:
+      - REDIS_HOSTS=local:redis:6379
+    ports:
+      - "8089:8081"
+    depends_on:
+      - redis
+    networks:
+      - im-dev-network
+
+volumes:
+  mysql_dev_data:
+    driver: local
+  redis_dev_data:
+    driver: local
+  minio_dev_data:
+    driver: local
+  es_dev_data:
+    driver: local
+
+networks:
+  im-dev-network:
+    driver: bridge
