@@ -5,40 +5,39 @@ import com.im.common.result.ResultCode;
 import com.im.core.dto.request.MarkReadRequest;
 import com.im.core.dto.response.MessageReadStatusResponse;
 import com.im.core.entity.ConversationMember;
-import com.im.core.entity.Message;
-import com.im.core.entity.MessageRead;
 import com.im.core.entity.User;
 import com.im.core.mapper.ConversationMemberMapper;
-import com.im.core.mapper.MessageMapper;
-import com.im.core.mapper.MessageReadMapper;
 import com.im.core.mapper.UserMapper;
+import com.im.core.search.MessageDocument;
 import com.im.core.service.MessagePushService;
 import com.im.core.service.MessageReadService;
+import com.im.core.service.SearchService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 消息已读状态服务实现
+ * 消息已读状态服务实现 - 基于 ES 存储
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class MessageReadServiceImpl implements MessageReadService {
 
-    private final MessageReadMapper messageReadMapper;
-    private final MessageMapper messageMapper;
+    private final SearchService searchService;
     private final ConversationMemberMapper conversationMemberMapper;
     private final UserMapper userMapper;
     private final MessagePushService messagePushService;
 
     @Override
-    @Transactional
     public void markAsRead(Long userId, MarkReadRequest request) {
         Long conversationId = request.getConversationId();
 
@@ -55,19 +54,20 @@ public class MessageReadServiceImpl implements MessageReadService {
             return;
         }
 
-        // 标记指定消息为已读
-        LocalDateTime now = LocalDateTime.now();
-        Long maxMessageId = 0L;
+        // 获取用户信息
+        User user = userMapper.selectById(userId);
+        String nickname = user != null ? user.getNickname() : null;
+        String avatar = user != null ? user.getAvatar() : null;
+
+        Long maxMessageId = member.getLastReadMessageId() != null ? member.getLastReadMessageId() : 0L;
 
         for (Long messageId : messageIds) {
-            if (!messageReadMapper.isRead(messageId, userId)) {
-                Message message = messageMapper.selectById(messageId);
-                if (message != null && message.getConversationId().equals(conversationId)) {
-                    MessageRead read = new MessageRead();
-                    read.setMessageId(messageId);
-                    read.setUserId(userId);
-                    read.setReadTime(now);
-                    messageReadMapper.insert(read);
+            MessageDocument message = searchService.getMessageById(messageId);
+            if (message != null && message.getConversationId().equals(conversationId)) {
+                // 排除自己发送的消息，且未读过
+                if (!message.getSenderId().equals(userId) && !message.isReadBy(userId)) {
+                    // 更新 ES 中的已读状态
+                    searchService.markAsRead(messageId, userId, nickname, avatar);
 
                     if (messageId > maxMessageId) {
                         maxMessageId = messageId;
@@ -80,17 +80,14 @@ public class MessageReadServiceImpl implements MessageReadService {
         }
 
         // 更新最后已读消息ID
-        if (maxMessageId > member.getLastReadMessageId()) {
-            member.setLastReadMessageId(maxMessageId);
-            member.setUnreadCount(0);
-            conversationMemberMapper.updateById(member);
+        if (maxMessageId > (member.getLastReadMessageId() != null ? member.getLastReadMessageId() : 0L)) {
+            conversationMemberMapper.clearUnreadCount(conversationId, userId, maxMessageId);
         }
 
         log.info("标记消息已读: userId={}, conversationId={}, messageCount={}", userId, conversationId, messageIds.size());
     }
 
     @Override
-    @Transactional
     public void markAllAsRead(Long userId, Long conversationId) {
         // 验证用户是否是会话成员
         ConversationMember member = conversationMemberMapper.findByConversationAndUser(conversationId, userId);
@@ -98,24 +95,26 @@ public class MessageReadServiceImpl implements MessageReadService {
             throw new BusinessException(ResultCode.FORBIDDEN, "您不是该会话的成员");
         }
 
-        // 获取用户在该会话中未读的消息
-        List<Message> unreadMessages = messageMapper.findUnreadMessages(conversationId, userId, member.getLastReadMessageId());
+        // 获取用户信息
+        User user = userMapper.selectById(userId);
+        String nickname = user != null ? user.getNickname() : null;
+        String avatar = user != null ? user.getAvatar() : null;
 
-        if (unreadMessages.isEmpty()) {
+        // 从 ES 获取会话消息
+        List<MessageDocument> messages = searchService.getConversationMessages(conversationId, null, 200);
+
+        if (messages.isEmpty()) {
             return;
         }
 
-        LocalDateTime now = LocalDateTime.now();
-        Long maxMessageId = member.getLastReadMessageId();
+        Long maxMessageId = member.getLastReadMessageId() != null ? member.getLastReadMessageId() : 0L;
+        int readCount = 0;
 
-        for (Message message : unreadMessages) {
-            // 排除自己发送的消息
-            if (!message.getSenderId().equals(userId) && !messageReadMapper.isRead(message.getId(), userId)) {
-                MessageRead read = new MessageRead();
-                read.setMessageId(message.getId());
-                read.setUserId(userId);
-                read.setReadTime(now);
-                messageReadMapper.insert(read);
+        for (MessageDocument message : messages) {
+            // 排除自己发送的消息，且未读过
+            if (!message.getSenderId().equals(userId) && !message.isReadBy(userId)) {
+                // 更新 ES 中的已读状态
+                searchService.markAsRead(message.getId(), userId, nickname, avatar);
 
                 if (message.getId() > maxMessageId) {
                     maxMessageId = message.getId();
@@ -123,20 +122,21 @@ public class MessageReadServiceImpl implements MessageReadService {
 
                 // 推送已读回执
                 pushReadReceipt(message, userId);
+                readCount++;
             }
         }
 
         // 更新最后已读消息ID和未读数
-        member.setLastReadMessageId(maxMessageId);
-        member.setUnreadCount(0);
-        conversationMemberMapper.updateById(member);
+        if (readCount > 0) {
+            conversationMemberMapper.clearUnreadCount(conversationId, userId, maxMessageId);
+        }
 
-        log.info("标记会话所有消息已读: userId={}, conversationId={}, count={}", userId, conversationId, unreadMessages.size());
+        log.info("标记会话所有消息已读: userId={}, conversationId={}, count={}", userId, conversationId, readCount);
     }
 
     @Override
     public MessageReadStatusResponse getReadStatus(Long userId, Long messageId) {
-        Message message = messageMapper.selectById(messageId);
+        MessageDocument message = searchService.getMessageById(messageId);
         if (message == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "消息不存在");
         }
@@ -172,46 +172,61 @@ public class MessageReadServiceImpl implements MessageReadService {
 
     @Override
     public boolean isRead(Long userId, Long messageId) {
-        return messageReadMapper.isRead(messageId, userId);
+        MessageDocument message = searchService.getMessageById(messageId);
+        return message != null && message.isReadBy(userId);
     }
 
     @Override
     public int getReadCount(Long messageId) {
-        return messageReadMapper.countReadUsers(messageId);
+        MessageDocument message = searchService.getMessageById(messageId);
+        return message != null ? message.getReadCount() : 0;
     }
 
     /**
      * 构建已读状态响应
      */
-    private MessageReadStatusResponse buildReadStatusResponse(Message message) {
-        // 获取会话成员数（不包括发送者）
+    private MessageReadStatusResponse buildReadStatusResponse(MessageDocument message) {
+        // 获取会话成员ID（不包括发送者）
         List<Long> memberIds = conversationMemberMapper.findMemberIdsByConversation(message.getConversationId());
-        int totalCount = (int) memberIds.stream()
+        List<Long> otherMemberIds = memberIds.stream()
                 .filter(id -> !id.equals(message.getSenderId()))
-                .count();
+                .collect(Collectors.toList());
+        int totalCount = otherMemberIds.size();
 
-        // 获取已读用户ID列表
-        List<Long> readUserIds = messageReadMapper.findReadUserIds(message.getId());
-        int readCount = readUserIds.size();
-
-        // 获取已读用户详情
+        // 从 ES 文档获取已读用户ID集合
+        Set<Long> readUserIds = new HashSet<>();
         List<MessageReadStatusResponse.ReadUser> readUsers = new ArrayList<>();
-        if (!readUserIds.isEmpty()) {
-            List<User> users = userMapper.selectBatchIds(readUserIds);
-            Map<Long, User> userMap = users.stream()
-                    .collect(Collectors.toMap(User::getId, u -> u));
-
-            for (Long readUserId : readUserIds) {
-                User user = userMap.get(readUserId);
-                if (user != null) {
-                    readUsers.add(MessageReadStatusResponse.ReadUser.builder()
-                            .userId(user.getId())
-                            .nickname(user.getNickname())
-                            .avatar(user.getAvatar())
-                            .build());
-                }
+        if (message.getReadBy() != null) {
+            for (MessageDocument.ReadRecord record : message.getReadBy()) {
+                readUserIds.add(record.getUserId());
+                readUsers.add(MessageReadStatusResponse.ReadUser.builder()
+                        .userId(record.getUserId())
+                        .nickname(record.getNickname())
+                        .avatar(record.getAvatar())
+                        .readTime(parseReadTime(record.getReadTime()))
+                        .build());
             }
         }
+
+        // 计算未读用户ID列表
+        List<Long> unreadUserIds = otherMemberIds.stream()
+                .filter(id -> !readUserIds.contains(id))
+                .collect(Collectors.toList());
+
+        // 获取未读用户信息
+        List<MessageReadStatusResponse.UnreadUser> unreadUsers = new ArrayList<>();
+        if (!unreadUserIds.isEmpty()) {
+            List<User> users = userMapper.selectBatchIds(unreadUserIds);
+            for (User user : users) {
+                unreadUsers.add(MessageReadStatusResponse.UnreadUser.builder()
+                        .userId(user.getId())
+                        .nickname(user.getNickname())
+                        .avatar(user.getAvatar())
+                        .build());
+            }
+        }
+
+        int readCount = readUsers.size();
 
         return MessageReadStatusResponse.builder()
                 .messageId(message.getId())
@@ -219,13 +234,26 @@ public class MessageReadServiceImpl implements MessageReadService {
                 .totalCount(totalCount)
                 .allRead(readCount >= totalCount)
                 .readUsers(readUsers)
+                .unreadUsers(unreadUsers)
                 .build();
+    }
+
+    /**
+     * 解析已读时间
+     */
+    private java.time.LocalDateTime parseReadTime(String readTime) {
+        if (readTime == null) return null;
+        try {
+            return java.time.LocalDateTime.parse(readTime, java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /**
      * 推送已读回执给消息发送者
      */
-    private void pushReadReceipt(Message message, Long readerId) {
+    private void pushReadReceipt(MessageDocument message, Long readerId) {
         try {
             messagePushService.pushReadReceipt(
                     message.getConversationId(),

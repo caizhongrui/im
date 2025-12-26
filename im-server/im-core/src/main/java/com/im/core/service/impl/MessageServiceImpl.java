@@ -1,53 +1,66 @@
 package com.im.core.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.im.common.exception.BusinessException;
 import com.im.common.result.ResultCode;
+import com.im.core.dto.request.ForwardMessageRequest;
 import com.im.core.dto.request.SendMessageRequest;
 import com.im.core.dto.response.MessageResponse;
 import com.im.core.entity.ConversationMember;
-import com.im.core.entity.Message;
 import com.im.core.entity.User;
-import com.im.core.mapper.ConversationMemberMapper;
-import com.im.core.mapper.MessageMapper;
 import com.im.core.mapper.UserMapper;
+import com.im.core.search.MessageDocument;
 import com.im.core.service.ConversationService;
 import com.im.core.service.MessagePushService;
 import com.im.core.service.MessageService;
 import com.im.core.service.SearchService;
+import com.im.core.util.SnowflakeIdGenerator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * 消息服务实现
+ * 消息服务实现 - 基于 ES 存储
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class MessageServiceImpl implements MessageService {
 
-    private final MessageMapper messageMapper;
     private final UserMapper userMapper;
-    private final ConversationMemberMapper memberMapper;
     private final ConversationService conversationService;
     private final MessagePushService messagePushService;
     private final SearchService searchService;
+    private final SnowflakeIdGenerator idGenerator;
 
     /**
      * 撤回时间限制（分钟）
      */
     private static final int REVOKE_TIME_LIMIT = 2;
 
+    /**
+     * 消息类型常量
+     */
+    private static final String TYPE_TEXT = "TEXT";
+    private static final String TYPE_IMAGE = "IMAGE";
+    private static final String TYPE_FILE = "FILE";
+    private static final String TYPE_CODE = "CODE";
+    private static final String TYPE_FORWARD = "FORWARD";
+
+    /**
+     * 消息状态常量
+     */
+    private static final String STATUS_SENT = "SENT";
+    private static final String STATUS_REVOKED = "REVOKED";
+
     @Override
-    @Transactional
     public MessageResponse sendMessage(Long senderId, SendMessageRequest request) {
         // 检查是否是会话成员
         if (!conversationService.isMember(senderId, request.getConversationId())) {
@@ -59,60 +72,51 @@ public class MessageServiceImpl implements MessageService {
             throw new BusinessException(ResultCode.PARAM_ERROR, "不支持的消息类型");
         }
 
-        // 创建消息
-        Message message = new Message();
-        message.setConversationId(request.getConversationId());
-        message.setSenderId(senderId);
-        message.setType(request.getType());
-        message.setContent(request.getContent());
-        message.setReplyToId(request.getReplyToId());
-        message.setAtUserIds(request.getAtUserIds());
-        message.setStatus(Message.STATUS_SENT);
-        message.setSendTime(LocalDateTime.now());
-        message.setCreatedAt(LocalDateTime.now());
-        message.setUpdatedAt(LocalDateTime.now());
-
-        messageMapper.insert(message);
-
-        // 更新会话最后一条消息
-        conversationService.updateLastMessage(request.getConversationId(), message.getId());
-
-        // 增加其他成员的未读数
-        memberMapper.incrementUnreadCount(request.getConversationId(), senderId);
-
         // 获取发送者信息
         User sender = userMapper.selectById(senderId);
 
-        // 索引消息到 Elasticsearch（异步，不影响消息发送）
-        try {
-            searchService.indexMessage(message, sender != null ? sender.getNickname() : null);
-        } catch (Exception e) {
-            log.warn("索引消息到ES失败，不影响消息发送: messageId={}", message.getId(), e);
-        }
+        // 生成消息ID
+        Long messageId = idGenerator.nextId();
+
+        // 创建消息文档
+        MessageDocument message = MessageDocument.create(
+                messageId,
+                request.getConversationId(),
+                senderId,
+                sender != null ? sender.getNickname() : null,
+                sender != null ? sender.getAvatar() : null,
+                request.getType(),
+                request.getContent(),
+                request.getReplyToId(),
+                request.getAtUserIds()
+        );
+
+        // 保存到 ES
+        searchService.saveMessage(message);
+
+        // 更新会话最后一条消息
+        conversationService.updateLastMessage(request.getConversationId(), messageId);
+
+        // 增加其他成员的未读数
+        conversationService.incrementUnreadCount(request.getConversationId(), senderId);
 
         // 构建响应（包含回复消息信息）
         MessageResponse replyTo = null;
         if (request.getReplyToId() != null) {
-            Message replyMessage = messageMapper.selectById(request.getReplyToId());
-            if (replyMessage != null) {
-                User replySender = userMapper.selectById(replyMessage.getSenderId());
-                replyTo = MessageResponse.fromEntity(replyMessage,
-                        replySender != null ? replySender.getNickname() : null,
-                        replySender != null ? replySender.getAvatar() : null);
+            MessageDocument replyDoc = searchService.getMessageById(request.getReplyToId());
+            if (replyDoc != null) {
+                replyTo = MessageResponse.fromDocument(replyDoc);
             }
         }
 
-        MessageResponse response = MessageResponse.fromEntity(message,
-                sender != null ? sender.getNickname() : null,
-                sender != null ? sender.getAvatar() : null,
-                replyTo);
+        MessageResponse response = MessageResponse.fromDocument(message, replyTo);
 
         // 获取会话成员并推送消息
         List<Long> memberIds = conversationService.getConversationMemberIds(request.getConversationId());
         messagePushService.pushMessage(response, memberIds);
 
         log.info("消息发送成功: conversationId={}, messageId={}, senderId={}",
-                request.getConversationId(), message.getId(), senderId);
+                request.getConversationId(), messageId, senderId);
 
         return response;
     }
@@ -124,156 +128,111 @@ public class MessageServiceImpl implements MessageService {
             throw new BusinessException(ResultCode.FORBIDDEN, "您不是该会话的成员");
         }
 
-        LambdaQueryWrapper<Message> query = new LambdaQueryWrapper<>();
-        query.eq(Message::getConversationId, conversationId)
-                .eq(Message::getDeleted, 0)
-                .ne(Message::getStatus, Message.STATUS_REVOKED);
-
-        if (beforeMessageId != null) {
-            query.lt(Message::getId, beforeMessageId);
-        }
-
-        query.orderByDesc(Message::getId)
-                .last("LIMIT " + Math.min(limit, 100));
-
-        List<Message> messages = messageMapper.selectList(query);
+        // 从 ES 获取消息
+        List<MessageDocument> messages = searchService.getConversationMessages(conversationId, beforeMessageId, limit);
 
         if (messages.isEmpty()) {
             return new ArrayList<>();
         }
 
-        // 批量获取发送者信息
-        List<Long> senderIds = messages.stream()
-                .map(Message::getSenderId)
-                .distinct()
-                .collect(Collectors.toList());
-        List<User> senders = userMapper.selectBatchIds(senderIds);
-        Map<Long, User> senderMap = senders.stream()
-                .collect(Collectors.toMap(User::getId, u -> u));
-
         // 获取回复消息
         List<Long> replyToIds = messages.stream()
-                .map(Message::getReplyToId)
+                .map(MessageDocument::getReplyToId)
                 .filter(id -> id != null)
                 .distinct()
                 .collect(Collectors.toList());
-        Map<Long, Message> replyMap = new java.util.HashMap<>();
-        if (!replyToIds.isEmpty()) {
-            List<Message> replyMessages = messageMapper.selectBatchIds(replyToIds);
-            replyMap = replyMessages.stream()
-                    .collect(Collectors.toMap(Message::getId, m -> m));
+
+        Map<Long, MessageDocument> replyMap = new java.util.HashMap<>();
+        for (Long replyId : replyToIds) {
+            MessageDocument replyDoc = searchService.getMessageById(replyId);
+            if (replyDoc != null) {
+                replyMap.put(replyId, replyDoc);
+            }
         }
 
         // 构建响应
         List<MessageResponse> result = new ArrayList<>();
-        for (Message message : messages) {
-            User sender = senderMap.get(message.getSenderId());
+        for (MessageDocument doc : messages) {
             MessageResponse replyTo = null;
-
-            if (message.getReplyToId() != null && replyMap.containsKey(message.getReplyToId())) {
-                Message replyMessage = replyMap.get(message.getReplyToId());
-                User replySender = senderMap.get(replyMessage.getSenderId());
-                if (replySender == null && replyMessage.getSenderId() != null) {
-                    replySender = userMapper.selectById(replyMessage.getSenderId());
-                }
-                replyTo = MessageResponse.fromEntity(replyMessage,
-                        replySender != null ? replySender.getNickname() : null,
-                        replySender != null ? replySender.getAvatar() : null);
+            if (doc.getReplyToId() != null && replyMap.containsKey(doc.getReplyToId())) {
+                replyTo = MessageResponse.fromDocument(replyMap.get(doc.getReplyToId()));
             }
-
-            result.add(MessageResponse.fromEntity(message,
-                    sender != null ? sender.getNickname() : null,
-                    sender != null ? sender.getAvatar() : null,
-                    replyTo));
+            result.add(MessageResponse.fromDocument(doc, replyTo));
         }
 
-        // 按时间正序返回
-        java.util.Collections.reverse(result);
         return result;
     }
 
     @Override
     public MessageResponse getMessage(Long userId, Long messageId) {
-        Message message = messageMapper.selectById(messageId);
-        if (message == null) {
+        MessageDocument doc = searchService.getMessageById(messageId);
+        if (doc == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "消息不存在");
         }
 
         // 检查是否是会话成员
-        if (!conversationService.isMember(userId, message.getConversationId())) {
+        if (!conversationService.isMember(userId, doc.getConversationId())) {
             throw new BusinessException(ResultCode.FORBIDDEN, "您不是该会话的成员");
         }
 
-        User sender = userMapper.selectById(message.getSenderId());
         MessageResponse replyTo = null;
-
-        if (message.getReplyToId() != null) {
-            Message replyMessage = messageMapper.selectById(message.getReplyToId());
-            if (replyMessage != null) {
-                User replySender = userMapper.selectById(replyMessage.getSenderId());
-                replyTo = MessageResponse.fromEntity(replyMessage,
-                        replySender != null ? replySender.getNickname() : null,
-                        replySender != null ? replySender.getAvatar() : null);
+        if (doc.getReplyToId() != null) {
+            MessageDocument replyDoc = searchService.getMessageById(doc.getReplyToId());
+            if (replyDoc != null) {
+                replyTo = MessageResponse.fromDocument(replyDoc);
             }
         }
 
-        return MessageResponse.fromEntity(message,
-                sender != null ? sender.getNickname() : null,
-                sender != null ? sender.getAvatar() : null,
-                replyTo);
+        return MessageResponse.fromDocument(doc, replyTo);
     }
 
     @Override
-    @Transactional
     public void revokeMessage(Long userId, Long messageId) {
-        Message message = messageMapper.selectById(messageId);
-        if (message == null) {
+        MessageDocument doc = searchService.getMessageById(messageId);
+        if (doc == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "消息不存在");
         }
 
         // 只能撤回自己发送的消息
-        if (!message.getSenderId().equals(userId)) {
+        if (!doc.getSenderId().equals(userId)) {
             throw new BusinessException(ResultCode.FORBIDDEN, "只能撤回自己发送的消息");
         }
 
         // 检查是否超过撤回时间限制
-        LocalDateTime revokeDeadline = message.getSendTime().plusMinutes(REVOKE_TIME_LIMIT);
-        if (LocalDateTime.now().isAfter(revokeDeadline)) {
-            throw new BusinessException(ResultCode.OPERATION_NOT_ALLOWED, "消息发送超过" + REVOKE_TIME_LIMIT + "分钟，无法撤回");
+        LocalDateTime sendTime = parseDateTime(doc.getSendTime());
+        if (sendTime != null) {
+            long minutesPassed = ChronoUnit.MINUTES.between(sendTime, LocalDateTime.now());
+            if (minutesPassed > REVOKE_TIME_LIMIT) {
+                throw new BusinessException(ResultCode.OPERATION_NOT_ALLOWED,
+                        "消息发送超过" + REVOKE_TIME_LIMIT + "分钟，无法撤回");
+            }
         }
 
-        // 更新消息状态
-        message.setStatus(Message.STATUS_REVOKED);
-        message.setContent("[消息已撤回]");
-        message.setUpdatedAt(LocalDateTime.now());
-        messageMapper.updateById(message);
+        // 直接删除消息
+        searchService.deleteMessage(messageId);
 
         // 推送撤回通知
-        List<Long> memberIds = conversationService.getConversationMemberIds(message.getConversationId());
-        messagePushService.pushRevokeMessage(message.getConversationId(), messageId, memberIds);
+        List<Long> memberIds = conversationService.getConversationMemberIds(doc.getConversationId());
+        messagePushService.pushRevokeMessage(doc.getConversationId(), messageId, memberIds);
 
         log.info("消息撤回成功: messageId={}, userId={}", messageId, userId);
     }
 
     @Override
-    @Transactional
     public void deleteMessage(Long userId, Long messageId) {
-        Message message = messageMapper.selectById(messageId);
-        if (message == null) {
+        MessageDocument doc = searchService.getMessageById(messageId);
+        if (doc == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "消息不存在");
         }
 
         // 检查是否是会话成员
-        if (!conversationService.isMember(userId, message.getConversationId())) {
+        if (!conversationService.isMember(userId, doc.getConversationId())) {
             throw new BusinessException(ResultCode.FORBIDDEN, "您不是该会话的成员");
         }
 
-        // TODO: 实现用户级别的消息删除（需要额外的消息删除记录表）
-        // 目前简单实现：如果是发送者则标记删除
-        if (message.getSenderId().equals(userId)) {
-            message.setDeleted(true);
-            message.setUpdatedAt(LocalDateTime.now());
-            messageMapper.updateById(message);
+        // 只有发送者可以删除
+        if (doc.getSenderId().equals(userId)) {
+            searchService.deleteMessage(messageId);
         }
     }
 
@@ -285,39 +244,18 @@ public class MessageServiceImpl implements MessageService {
             throw new BusinessException(ResultCode.FORBIDDEN, "您不是该会话的成员");
         }
 
-        LambdaQueryWrapper<Message> query = new LambdaQueryWrapper<>();
-        query.eq(Message::getConversationId, conversationId)
-                .eq(Message::getDeleted, 0)
-                .ne(Message::getStatus, Message.STATUS_REVOKED);
+        // 获取最近的消息（未读消息需要基于 lastReadMessageId 过滤）
+        List<MessageDocument> messages = searchService.getConversationMessages(conversationId, null, 100);
 
-        if (member.getLastReadMessageId() != null) {
-            query.gt(Message::getId, member.getLastReadMessageId());
+        Long lastReadId = member.getLastReadMessageId();
+        if (lastReadId != null) {
+            messages = messages.stream()
+                    .filter(m -> m.getId() > lastReadId)
+                    .collect(Collectors.toList());
         }
-
-        query.orderByAsc(Message::getId);
-
-        List<Message> messages = messageMapper.selectList(query);
-
-        if (messages.isEmpty()) {
-            return new ArrayList<>();
-        }
-
-        // 批量获取发送者信息
-        List<Long> senderIds = messages.stream()
-                .map(Message::getSenderId)
-                .distinct()
-                .collect(Collectors.toList());
-        List<User> senders = userMapper.selectBatchIds(senderIds);
-        Map<Long, User> senderMap = senders.stream()
-                .collect(Collectors.toMap(User::getId, u -> u));
 
         return messages.stream()
-                .map(message -> {
-                    User sender = senderMap.get(message.getSenderId());
-                    return MessageResponse.fromEntity(message,
-                            sender != null ? sender.getNickname() : null,
-                            sender != null ? sender.getAvatar() : null);
-                })
+                .map(MessageResponse::fromDocument)
                 .collect(Collectors.toList());
     }
 
@@ -327,54 +265,258 @@ public class MessageServiceImpl implements MessageService {
             return new ArrayList<>();
         }
 
-        List<Message> messages = messageMapper.selectBatchIds(messageIds);
-
-        // 过滤用户无权访问的消息
-        messages = messages.stream()
-                .filter(m -> conversationService.isMember(userId, m.getConversationId()))
-                .collect(Collectors.toList());
-
-        if (messages.isEmpty()) {
-            return new ArrayList<>();
+        List<MessageResponse> result = new ArrayList<>();
+        for (Long messageId : messageIds) {
+            MessageDocument doc = searchService.getMessageById(messageId);
+            if (doc != null && conversationService.isMember(userId, doc.getConversationId())) {
+                result.add(MessageResponse.fromDocument(doc));
+            }
         }
 
-        // 批量获取发送者信息
-        List<Long> senderIds = messages.stream()
-                .map(Message::getSenderId)
-                .distinct()
-                .collect(Collectors.toList());
-        List<User> senders = userMapper.selectBatchIds(senderIds);
-        Map<Long, User> senderMap = senders.stream()
-                .collect(Collectors.toMap(User::getId, u -> u));
-
-        return messages.stream()
-                .map(message -> {
-                    User sender = senderMap.get(message.getSenderId());
-                    return MessageResponse.fromEntity(message,
-                            sender != null ? sender.getNickname() : null,
-                            sender != null ? sender.getAvatar() : null);
-                })
-                .collect(Collectors.toList());
+        return result;
     }
 
     @Override
-    @Transactional
     public void updateMessageStatus(Long messageId, String status) {
-        Message message = messageMapper.selectById(messageId);
-        if (message != null) {
-            message.setStatus(status);
-            message.setUpdatedAt(LocalDateTime.now());
-            messageMapper.updateById(message);
+        searchService.updateMessage(messageId, null, status);
+    }
+
+    @Override
+    public void markAsRead(Long userId, Long messageId) {
+        MessageDocument doc = searchService.getMessageById(messageId);
+        if (doc == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "消息不存在");
         }
+
+        // 检查是否是会话成员
+        if (!conversationService.isMember(userId, doc.getConversationId())) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "您不是该会话的成员");
+        }
+
+        // 不能标记自己发送的消息为已读
+        if (doc.getSenderId().equals(userId)) {
+            return;
+        }
+
+        // 获取用户信息
+        User user = userMapper.selectById(userId);
+        String nickname = user != null ? user.getNickname() : null;
+        String avatar = user != null ? user.getAvatar() : null;
+
+        // 标记已读
+        searchService.markAsRead(messageId, userId, nickname, avatar);
+
+        // 推送已读回执给消息发送者
+        messagePushService.pushReadReceipt(doc.getConversationId(), userId, messageId, doc.getSenderId());
+    }
+
+    @Override
+    public com.im.core.dto.response.MessageReadResponse getReadStatus(Long userId, Long messageId) {
+        MessageDocument doc = searchService.getMessageById(messageId);
+        if (doc == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "消息不存在");
+        }
+
+        // 检查是否是会话成员
+        if (!conversationService.isMember(userId, doc.getConversationId())) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "您不是该会话的成员");
+        }
+
+        // 获取会话成员（排除发送者）
+        List<Long> memberIds = conversationService.getConversationMemberIds(doc.getConversationId());
+        List<Long> otherMemberIds = memberIds.stream()
+                .filter(id -> !id.equals(doc.getSenderId()))
+                .collect(Collectors.toList());
+        int totalMembers = otherMemberIds.size();
+
+        // 获取基础已读状态
+        com.im.core.dto.response.MessageReadResponse response = searchService.getReadStatus(messageId, totalMembers);
+
+        // 计算未读用户
+        java.util.Set<Long> readUserIds = response.getReadUsers() != null
+                ? response.getReadUsers().stream().map(r -> r.getUserId()).collect(Collectors.toSet())
+                : new java.util.HashSet<>();
+
+        List<Long> unreadUserIds = otherMemberIds.stream()
+                .filter(id -> !readUserIds.contains(id))
+                .collect(Collectors.toList());
+
+        // 获取未读用户信息
+        List<com.im.core.dto.response.MessageReadResponse.Unreader> unreadUsers = new ArrayList<>();
+        if (!unreadUserIds.isEmpty()) {
+            List<User> users = userMapper.selectBatchIds(unreadUserIds);
+            for (User user : users) {
+                unreadUsers.add(com.im.core.dto.response.MessageReadResponse.Unreader.builder()
+                        .userId(user.getId())
+                        .nickname(user.getNickname())
+                        .avatar(user.getAvatar())
+                        .build());
+            }
+        }
+
+        response.setUnreadUsers(unreadUsers);
+        return response;
     }
 
     /**
      * 验证消息类型
      */
     private boolean isValidMessageType(String type) {
-        return Message.TYPE_TEXT.equals(type)
-                || Message.TYPE_IMAGE.equals(type)
-                || Message.TYPE_FILE.equals(type)
-                || Message.TYPE_CODE.equals(type);
+        return TYPE_TEXT.equals(type)
+                || TYPE_IMAGE.equals(type)
+                || TYPE_FILE.equals(type)
+                || TYPE_CODE.equals(type)
+                || TYPE_FORWARD.equals(type);
+    }
+
+    /**
+     * 解析日期时间字符串
+     */
+    private LocalDateTime parseDateTime(String dateTime) {
+        if (dateTime == null) return null;
+        try {
+            return LocalDateTime.parse(dateTime, DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    @Override
+    public List<MessageResponse> forwardMessages(Long userId, ForwardMessageRequest request) {
+        List<MessageResponse> results = new ArrayList<>();
+
+        // 获取要转发的消息
+        List<MessageDocument> messagesToForward = new ArrayList<>();
+        for (Long messageId : request.getMessageIds()) {
+            MessageDocument doc = searchService.getMessageById(messageId);
+            if (doc != null) {
+                // 检查用户是否有权限访问该消息
+                if (conversationService.isMember(userId, doc.getConversationId())) {
+                    messagesToForward.add(doc);
+                }
+            }
+        }
+
+        if (messagesToForward.isEmpty()) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "没有找到可转发的消息");
+        }
+
+        // 获取发送者信息
+        User sender = userMapper.selectById(userId);
+
+        // 根据转发类型处理
+        if (request.getForwardType() == ForwardMessageRequest.ForwardType.MERGE) {
+            // 合并转发：创建一条 FORWARD 类型的消息
+            String forwardContent = buildMergeForwardContent(messagesToForward);
+
+            for (Long targetConvId : request.getTargetConversationIds()) {
+                if (!conversationService.isMember(userId, targetConvId)) {
+                    continue; // 跳过没有权限的会话
+                }
+
+                Long messageId = idGenerator.nextId();
+                MessageDocument message = MessageDocument.create(
+                        messageId,
+                        targetConvId,
+                        userId,
+                        sender != null ? sender.getNickname() : null,
+                        sender != null ? sender.getAvatar() : null,
+                        TYPE_FORWARD,
+                        forwardContent,
+                        null,
+                        null
+                );
+
+                searchService.saveMessage(message);
+                conversationService.updateLastMessage(targetConvId, messageId);
+                conversationService.incrementUnreadCount(targetConvId, userId);
+
+                MessageResponse response = MessageResponse.fromDocument(message);
+                results.add(response);
+
+                // 推送消息
+                List<Long> memberIds = conversationService.getConversationMemberIds(targetConvId);
+                messagePushService.pushMessage(response, memberIds);
+            }
+        } else {
+            // 逐条转发：每条消息单独发送
+            for (Long targetConvId : request.getTargetConversationIds()) {
+                if (!conversationService.isMember(userId, targetConvId)) {
+                    continue;
+                }
+
+                for (MessageDocument originalMsg : messagesToForward) {
+                    Long messageId = idGenerator.nextId();
+                    MessageDocument message = MessageDocument.create(
+                            messageId,
+                            targetConvId,
+                            userId,
+                            sender != null ? sender.getNickname() : null,
+                            sender != null ? sender.getAvatar() : null,
+                            originalMsg.getType(),
+                            originalMsg.getContent(),
+                            null,
+                            null
+                    );
+
+                    searchService.saveMessage(message);
+                    conversationService.updateLastMessage(targetConvId, messageId);
+                    conversationService.incrementUnreadCount(targetConvId, userId);
+
+                    MessageResponse response = MessageResponse.fromDocument(message);
+                    results.add(response);
+
+                    // 推送消息
+                    List<Long> memberIds = conversationService.getConversationMemberIds(targetConvId);
+                    messagePushService.pushMessage(response, memberIds);
+                }
+            }
+        }
+
+        log.info("消息转发成功: userId={}, messageCount={}, targetCount={}, type={}",
+                userId, request.getMessageIds().size(), request.getTargetConversationIds().size(),
+                request.getForwardType());
+
+        return results;
+    }
+
+    /**
+     * 构建合并转发内容（JSON格式）
+     */
+    private String buildMergeForwardContent(List<MessageDocument> messages) {
+        // 生成标题
+        java.util.Set<String> senderNames = new java.util.LinkedHashSet<>();
+        for (MessageDocument msg : messages) {
+            if (msg.getSenderName() != null) {
+                senderNames.add(msg.getSenderName());
+            }
+            if (senderNames.size() >= 2) break;
+        }
+        String title = String.join("和", senderNames) + "的聊天记录";
+
+        // 构建消息列表
+        List<Map<String, Object>> msgList = new ArrayList<>();
+        for (MessageDocument msg : messages) {
+            Map<String, Object> item = new java.util.LinkedHashMap<>();
+            item.put("senderId", msg.getSenderId());
+            item.put("senderName", msg.getSenderName());
+            item.put("senderAvatar", msg.getSenderAvatar());
+            item.put("type", msg.getType());
+            item.put("content", msg.getContent());
+            item.put("sendTime", msg.getSendTime());
+            msgList.add(item);
+        }
+
+        // 构建最终 JSON
+        Map<String, Object> forwardData = new java.util.LinkedHashMap<>();
+        forwardData.put("title", title);
+        forwardData.put("messages", msgList);
+
+        try {
+            return new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(forwardData);
+        } catch (Exception e) {
+            log.error("构建合并转发内容失败", e);
+            return "{}";
+        }
     }
 }

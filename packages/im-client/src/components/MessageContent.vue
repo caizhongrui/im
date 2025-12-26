@@ -274,6 +274,19 @@
       </Teleport>
     </template>
 
+    <!-- 转发消息（合并转发的聊天记录） -->
+    <template v-else-if="message.type === 'FORWARD'">
+      <ForwardMessageCard
+        :content="message.content"
+        @preview-image="handleForwardImagePreview"
+      />
+      <!-- 转发消息中的图片预览 -->
+      <ImagePreview
+        v-model:visible="showForwardImagePreview"
+        :src="forwardImagePreviewUrl"
+      />
+    </template>
+
     <!-- 撤回消息 -->
     <template v-else-if="message.type === 'REVOKED'">
       <p class="text-text-muted italic text-sm">消息已撤回</p>
@@ -336,6 +349,7 @@ import { ref, computed } from 'vue'
 import type { Message } from '@im/shared/types'
 import { highlightCode } from '@im/shared/utils'
 import ImagePreview from './ImagePreview.vue'
+import ForwardMessageCard from './ForwardMessageCard.vue'
 import { downloadToLocal, showInFolder } from '@/utils/download'
 
 const props = defineProps<{
@@ -643,11 +657,23 @@ const formatReplyContent = (replyTo: Message): string => {
       return '[文件]'
     case 'CODE':
       return '[代码]'
+    case 'FORWARD':
+      return '[聊天记录]'
     case 'REVOKED':
       return '[消息已撤回]'
     default:
       return '[消息]'
   }
+}
+
+// 转发消息中的图片预览变量
+const forwardImagePreviewUrl = ref('')
+const showForwardImagePreview = ref(false)
+
+// 处理转发消息中的图片预览
+const handleForwardImagePreview = (url: string) => {
+  forwardImagePreviewUrl.value = url
+  showForwardImagePreview.value = true
 }
 </script>
 

@@ -76,4 +76,9 @@ public interface ConversationService {
      * 获取用户在会话中的成员信息
      */
     ConversationMember getMember(Long userId, Long conversationId);
+
+    /**
+     * 增加会话未读数（排除发送者）
+     */
+    void incrementUnreadCount(Long conversationId, Long excludeUserId);
 }

@@ -4,11 +4,10 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.im.admin.dto.response.DashboardStatsResponse;
 import com.im.admin.service.AdminStatsService;
 import com.im.core.entity.Conversation;
-import com.im.core.entity.Message;
 import com.im.core.entity.User;
 import com.im.core.mapper.ConversationMapper;
-import com.im.core.mapper.MessageMapper;
 import com.im.core.mapper.UserMapper;
+import com.im.core.service.SearchService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -19,10 +18,11 @@ import java.lang.management.MemoryMXBean;
 import java.lang.management.OperatingSystemMXBean;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 /**
- * 管理后台统计服务实现
+ * 管理后台统计服务实现 - 消息统计基于 ES
  */
 @Slf4j
 @Service
@@ -30,9 +30,9 @@ import java.util.*;
 public class AdminStatsServiceImpl implements AdminStatsService {
 
     private final UserMapper userMapper;
-    private final MessageMapper messageMapper;
     private final ConversationMapper conversationMapper;
     private final StringRedisTemplate redisTemplate;
+    private final SearchService searchService;
 
     private static final String ONLINE_USERS_KEY = "im:online:users";
     private static final int TYPE_GROUP = 2;
@@ -55,20 +55,15 @@ public class AdminStatsServiceImpl implements AdminStatsService {
         activeWrapper.ge(User::getLastLoginTime, weekAgo);
         long activeUsers = userMapper.selectCount(activeWrapper);
 
-        // 消息统计
-        long totalMessages = messageMapper.selectCount(null);
+        // 消息统计 - 使用 ES
+        long totalMessages = searchService.countMessages();
+        long todayMessages = searchService.countMessagesByTimeRange(
+                todayStart.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
+                null
+        );
 
-        LambdaQueryWrapper<Message> todayMsgWrapper = new LambdaQueryWrapper<>();
-        todayMsgWrapper.ge(Message::getSendTime, todayStart);
-        long todayMessages = messageMapper.selectCount(todayMsgWrapper);
-
-        // 消息类型分布
-        Map<String, Long> messagesByType = new HashMap<>();
-        for (int type = 1; type <= 5; type++) {
-            LambdaQueryWrapper<Message> typeWrapper = new LambdaQueryWrapper<>();
-            typeWrapper.eq(Message::getType, type);
-            messagesByType.put(getMessageTypeName(type), messageMapper.selectCount(typeWrapper));
-        }
+        // 消息类型分布 - 使用 ES
+        Map<String, Long> messagesByType = searchService.countMessagesByType();
 
         // 群组统计
         LambdaQueryWrapper<Conversation> groupWrapper = new LambdaQueryWrapper<>();
@@ -109,10 +104,11 @@ public class AdminStatsServiceImpl implements AdminStatsService {
             LocalDateTime dayStart = date.atStartOfDay();
             LocalDateTime dayEnd = date.plusDays(1).atStartOfDay();
 
-            LambdaQueryWrapper<Message> wrapper = new LambdaQueryWrapper<>();
-            wrapper.ge(Message::getSendTime, dayStart)
-                   .lt(Message::getSendTime, dayEnd);
-            long count = messageMapper.selectCount(wrapper);
+            // 使用 ES 统计
+            long count = searchService.countMessagesByTimeRange(
+                    dayStart.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
+                    dayEnd.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+            );
 
             trend.add(DashboardStatsResponse.DailyCount.builder()
                     .date(date.toString())
@@ -222,19 +218,5 @@ public class AdminStatsServiceImpl implements AdminStatsService {
         stats.put("peakThreadCount", ManagementFactory.getThreadMXBean().getPeakThreadCount());
 
         return stats;
-    }
-
-    /**
-     * 获取消息类型名称
-     */
-    private String getMessageTypeName(int type) {
-        switch (type) {
-            case 1: return "text";
-            case 2: return "image";
-            case 3: return "file";
-            case 4: return "code";
-            case 5: return "system";
-            default: return "unknown";
-        }
     }
 }

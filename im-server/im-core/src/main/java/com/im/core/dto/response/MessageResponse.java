@@ -1,10 +1,13 @@
 package com.im.core.dto.response;
 
-import com.im.core.entity.Message;
+import com.im.core.search.MessageDocument;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 /**
@@ -12,6 +15,8 @@ import java.util.List;
  */
 @Data
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class MessageResponse {
 
     private Long id;
@@ -28,41 +33,49 @@ public class MessageResponse {
     private LocalDateTime sendTime;
     private LocalDateTime createdAt;
 
+    // 已读状态（可选）
+    private Integer readCount;
+    private Boolean isRead;
+
     /**
-     * 从实体转换（不含回复消息）
+     * 从 ES 文档转换（不含回复消息）
      */
-    public static MessageResponse fromEntity(Message message) {
-        return fromEntity(message, null, null, null);
+    public static MessageResponse fromDocument(MessageDocument doc) {
+        return fromDocument(doc, null);
     }
 
     /**
-     * 从实体转换（含发送者信息）
+     * 从 ES 文档转换（含回复消息）
      */
-    public static MessageResponse fromEntity(Message message, String senderName, String senderAvatar) {
-        return fromEntity(message, senderName, senderAvatar, null);
-    }
-
-    /**
-     * 从实体转换（完整版本）
-     */
-    public static MessageResponse fromEntity(Message message, String senderName, String senderAvatar, MessageResponse replyTo) {
-        if (message == null) {
+    public static MessageResponse fromDocument(MessageDocument doc, MessageResponse replyTo) {
+        if (doc == null) {
             return null;
         }
         return MessageResponse.builder()
-                .id(message.getId())
-                .conversationId(message.getConversationId())
-                .senderId(message.getSenderId())
-                .senderName(senderName)
-                .senderAvatar(senderAvatar)
-                .type(message.getType())
-                .content(message.getContent())
-                .replyToId(message.getReplyToId())
+                .id(doc.getId())
+                .conversationId(doc.getConversationId())
+                .senderId(doc.getSenderId())
+                .senderName(doc.getSenderName())
+                .senderAvatar(doc.getSenderAvatar())
+                .type(doc.getType())
+                .content(doc.getContent())
+                .replyToId(doc.getReplyToId())
                 .replyTo(replyTo)
-                .atUserIds(message.getAtUserIds())
-                .status(message.getStatus())
-                .sendTime(message.getSendTime())
-                .createdAt(message.getCreatedAt())
+                .atUserIds(doc.getAtUserIds())
+                .status(doc.getStatus())
+                .sendTime(parseDateTime(doc.getSendTime()))
+                .createdAt(parseDateTime(doc.getCreatedAt()))
+                .readCount(doc.getReadCount())
+                .isRead(doc.getReadCount() > 0)
                 .build();
+    }
+
+    private static LocalDateTime parseDateTime(String dateTime) {
+        if (dateTime == null) return null;
+        try {
+            return LocalDateTime.parse(dateTime, DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+        } catch (Exception e) {
+            return null;
+        }
     }
 }

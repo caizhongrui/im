@@ -59,4 +59,10 @@ public interface ConversationMemberMapper extends BaseMapper<ConversationMember>
     @Update("UPDATE im_conversation_member SET unread_count = 0, last_read_message_id = #{messageId} " +
             "WHERE conversation_id = #{conversationId} AND user_id = #{userId}")
     int clearUnreadCount(@Param("conversationId") Long conversationId, @Param("userId") Long userId, @Param("messageId") Long messageId);
+
+    /**
+     * 查询用户参与的所有会话ID
+     */
+    @Select("SELECT conversation_id FROM im_conversation_member WHERE user_id = #{userId} AND deleted = 0")
+    List<Long> findConversationIdsByUser(@Param("userId") Long userId);
 }

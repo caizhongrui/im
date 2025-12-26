@@ -85,9 +85,9 @@
 
             <!-- 用户菜单下拉 -->
             <Transition name="dropdown">
-              <div v-if="showUserMenu" class="absolute bottom-full left-full ml-3 mb-2 min-w-[180px] bg-white dark:bg-bg-secondary rounded-xl shadow-xl border border-border dark:border-border-dark z-[100] overflow-hidden backdrop-blur-sm">
-                <div class="px-4 py-3 bg-bg-secondary/50 dark:bg-bg-tertiary/50">
-                  <p class="font-medium text-text-primary dark:text-text-primary-dark truncate">{{ userStore.user?.nickname }}</p>
+              <div v-if="showUserMenu" class="user-menu">
+                <div class="user-menu-header">
+                  <p class="font-medium truncate">{{ userStore.user?.nickname }}</p>
                   <p class="text-xs text-text-muted mt-0.5">@{{ userStore.user?.username }}</p>
                 </div>
                 <div class="py-1">
@@ -105,7 +105,7 @@
                     <span>系统设置</span>
                   </button>
                 </div>
-                <div class="border-t border-border dark:border-border-dark py-1">
+                <div class="user-menu-footer">
                   <button class="dropdown-item w-full text-danger hover:bg-danger/10" @click="handleLogout">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -141,6 +141,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { useUserStore, useConversationStore, useMessageStore } from '@im/shared/stores'
 import { initWebSocket, getWebSocket } from '@im/shared/socket'
 import { saveMessages, type LocalMessage } from '@im/shared/db'
+import { playNotificationSound } from '@im/shared/utils'
 import type { WSMessage, Message } from '@im/shared/types'
 import Toast from '@/components/Toast.vue'
 import GlobalConfirm from '@/components/GlobalConfirm.vue'
@@ -152,7 +153,7 @@ const route = useRoute()
 const userStore = useUserStore()
 const conversationStore = useConversationStore()
 const messageStore = useMessageStore()
-const { loadSettings, themeMode, isDarkMode, updateSetting } = useUserSettings()
+const { loadSettings, themeMode, isDarkMode, updateSetting, sound } = useUserSettings()
 
 const showUserMenu = ref(false)
 const userMenuRef = ref<HTMLElement | null>(null)
@@ -244,6 +245,15 @@ const handleNewMessage = (wsMessage: WSMessage) => {
   saveMessages([convertToLocalMessage(message)]).catch(e => {
     console.warn('Failed to save message to local db:', e)
   })
+
+  // 播放消息提示音
+  // 条件：用户开启了声音提示 && 不是正在查看的会话 && 会话未静音
+  if (sound.value && !isViewingConversation) {
+    const targetConv = conversationStore.conversations.find(c => String(c.id) === convId)
+    if (!targetConv?.isMuted) {
+      playNotificationSound()
+    }
+  }
 }
 
 // 更新用户在线状态
@@ -372,5 +382,25 @@ onUnmounted(() => {
 .dropdown-leave-to {
   opacity: 0;
   transform: translateX(8px);
+}
+
+/* 用户菜单 */
+.user-menu {
+  @apply absolute bottom-full left-full ml-3 mb-2 min-w-[180px] rounded-xl overflow-hidden;
+  background-color: var(--color-bg-primary);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-xl);
+  z-index: 100;
+}
+
+.user-menu-header {
+  @apply px-4 py-3;
+  background-color: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+}
+
+.user-menu-footer {
+  @apply py-1;
+  border-top: 1px solid var(--color-border);
 }
 </style>

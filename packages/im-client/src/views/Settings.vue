@@ -1,5 +1,5 @@
 <template>
-  <div class="flex-1 overflow-y-auto bg-bg-tertiary dark:bg-bg-tertiary">
+  <div class="settings-page flex-1 overflow-y-auto">
     <div class="max-w-2xl mx-auto py-8 px-6">
       <!-- 页面标题 -->
       <h1 class="text-2xl font-bold text-text-primary dark:text-text-primary-dark mb-8">设置</h1>
@@ -446,6 +446,11 @@ const syncHistoryMessages = async () => {
 </script>
 
 <style scoped>
+/* 设置页面背景 */
+.settings-page {
+  background-color: var(--color-bg-tertiary);
+}
+
 /* 设置卡片 */
 .settings-card {
   @apply rounded-xl mb-5 overflow-hidden;

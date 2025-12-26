@@ -2,7 +2,6 @@ package com.im.core.service.impl;
 
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch._types.query_dsl.BoolQuery;
-import co.elastic.clients.elasticsearch._types.query_dsl.Query;
 import co.elastic.clients.elasticsearch.core.*;
 import co.elastic.clients.elasticsearch.core.search.Hit;
 import co.elastic.clients.elasticsearch.core.search.HighlightField;
@@ -10,15 +9,15 @@ import co.elastic.clients.elasticsearch.indices.CreateIndexRequest;
 import co.elastic.clients.elasticsearch.indices.ExistsRequest;
 import com.im.core.config.ElasticsearchConfig;
 import com.im.core.dto.request.SearchMessageRequest;
+import com.im.core.dto.response.MessageReadResponse;
 import com.im.core.dto.response.SearchResultResponse;
 import com.im.core.dto.response.SearchResultResponse.MessageSearchResult;
 import com.im.core.entity.Conversation;
-import com.im.core.entity.Message;
 import com.im.core.entity.User;
 import com.im.core.mapper.ConversationMapper;
+import com.im.core.mapper.ConversationMemberMapper;
 import com.im.core.mapper.UserMapper;
 import com.im.core.search.MessageDocument;
-import com.im.core.service.ConversationService;
 import com.im.core.service.SearchService;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
@@ -26,8 +25,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.io.StringReader;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -42,8 +43,8 @@ public class SearchServiceImpl implements SearchService {
 
     private final ElasticsearchClient esClient;
     private final ElasticsearchConfig esConfig;
-    private final ConversationService conversationService;
     private final ConversationMapper conversationMapper;
+    private final ConversationMemberMapper conversationMemberMapper;
     private final UserMapper userMapper;
 
     @PostConstruct
@@ -55,51 +56,205 @@ public class SearchServiceImpl implements SearchService {
         }
     }
 
-    @Override
-    public void indexMessage(Message message, String senderName) {
-        try {
-            MessageDocument doc = MessageDocument.fromMessage(message, senderName);
+    // ==================== 消息 CRUD ====================
 
+    @Override
+    public MessageDocument saveMessage(MessageDocument message) {
+        try {
             esClient.index(i -> i
                     .index(esConfig.getMessageIndex())
                     .id(message.getId().toString())
-                    .document(doc));
+                    .document(message));
 
-            log.debug("索引消息成功: messageId={}", message.getId());
+            log.debug("保存消息成功: messageId={}", message.getId());
+            return message;
         } catch (Exception e) {
-            log.error("索引消息失败: messageId={}", message.getId(), e);
+            log.error("保存消息失败: messageId={}", message.getId(), e);
+            throw new RuntimeException("保存消息失败", e);
         }
     }
 
     @Override
-    public void indexMessages(List<Message> messages, Map<Long, String> senderNames) {
-        if (messages.isEmpty()) return;
-
+    public MessageDocument getMessageById(Long messageId) {
         try {
-            BulkRequest.Builder bulkBuilder = new BulkRequest.Builder();
+            GetResponse<MessageDocument> response = esClient.get(g -> g
+                            .index(esConfig.getMessageIndex())
+                            .id(messageId.toString()),
+                    MessageDocument.class);
 
-            for (Message message : messages) {
-                String senderName = senderNames.get(message.getSenderId());
-                MessageDocument doc = MessageDocument.fromMessage(message, senderName);
-
-                bulkBuilder.operations(op -> op
-                        .index(idx -> idx
-                                .index(esConfig.getMessageIndex())
-                                .id(message.getId().toString())
-                                .document(doc)));
+            if (response.found()) {
+                return response.source();
             }
-
-            BulkResponse response = esClient.bulk(bulkBuilder.build());
-
-            if (response.errors()) {
-                log.error("批量索引消息有错误");
-            } else {
-                log.info("批量索引消息成功: count={}", messages.size());
-            }
+            return null;
         } catch (Exception e) {
-            log.error("批量索引消息失败", e);
+            log.error("获取消息失败: messageId={}", messageId, e);
+            return null;
         }
     }
+
+    @Override
+    public List<MessageDocument> getConversationMessages(Long conversationId, Long beforeMessageId, int limit) {
+        try {
+            BoolQuery.Builder boolQuery = new BoolQuery.Builder();
+            boolQuery.filter(f -> f.term(t -> t
+                    .field("conversationId")
+                    .value(conversationId)));
+
+            // 分页条件：获取比指定消息ID更早的消息
+            if (beforeMessageId != null) {
+                boolQuery.filter(f -> f.range(r -> r
+                        .field("id")
+                        .lt(co.elastic.clients.json.JsonData.of(beforeMessageId))));
+            }
+
+            SearchResponse<MessageDocument> response = esClient.search(s -> s
+                            .index(esConfig.getMessageIndex())
+                            .query(q -> q.bool(boolQuery.build()))
+                            .sort(so -> so.field(f -> f.field("id").order(co.elastic.clients.elasticsearch._types.SortOrder.Desc)))
+                            .size(Math.min(limit, 100)),
+                    MessageDocument.class);
+
+            List<MessageDocument> messages = new ArrayList<>();
+            for (Hit<MessageDocument> hit : response.hits().hits()) {
+                if (hit.source() != null) {
+                    messages.add(hit.source());
+                }
+            }
+
+            // 反转为时间正序（旧消息在前，新消息在后）
+            java.util.Collections.reverse(messages);
+            return messages;
+        } catch (Exception e) {
+            log.error("获取会话消息失败: conversationId={}", conversationId, e);
+            return new ArrayList<>();
+        }
+    }
+
+    @Override
+    public void updateMessage(Long messageId, String content, String status) {
+        try {
+            Map<String, Object> updates = new HashMap<>();
+            if (content != null) {
+                updates.put("content", content);
+            }
+            if (status != null) {
+                updates.put("status", status);
+                // 撤回时同时更新消息类型
+                if ("REVOKED".equals(status)) {
+                    updates.put("type", "REVOKED");
+                }
+            }
+            updates.put("updatedAt", LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
+
+            esClient.update(u -> u
+                            .index(esConfig.getMessageIndex())
+                            .id(messageId.toString())
+                            .doc(updates),
+                    MessageDocument.class);
+
+            log.debug("更新消息成功: messageId={}", messageId);
+        } catch (Exception e) {
+            log.error("更新消息失败: messageId={}", messageId, e);
+        }
+    }
+
+    @Override
+    public void deleteMessage(Long messageId) {
+        try {
+            esClient.delete(d -> d
+                    .index(esConfig.getMessageIndex())
+                    .id(messageId.toString()));
+            log.debug("删除消息成功: messageId={}", messageId);
+        } catch (Exception e) {
+            log.error("删除消息失败: messageId={}", messageId, e);
+        }
+    }
+
+    // ==================== 已读状态 ====================
+
+    @Override
+    public void markAsRead(Long messageId, Long userId, String nickname, String avatar) {
+        try {
+            MessageDocument message = getMessageById(messageId);
+            if (message == null) {
+                log.warn("消息不存在，无法标记已读: messageId={}", messageId);
+                return;
+            }
+
+            // 添加已读记录
+            message.addReadRecord(userId, nickname, avatar);
+
+            // 更新到 ES
+            esClient.index(i -> i
+                    .index(esConfig.getMessageIndex())
+                    .id(messageId.toString())
+                    .document(message));
+
+            log.debug("标记消息已读成功: messageId={}, userId={}", messageId, userId);
+        } catch (Exception e) {
+            log.error("标记消息已读失败: messageId={}, userId={}", messageId, userId, e);
+        }
+    }
+
+    @Override
+    public void batchMarkAsRead(List<Long> messageIds, Long userId, String nickname, String avatar) {
+        if (messageIds == null || messageIds.isEmpty()) return;
+
+        for (Long messageId : messageIds) {
+            markAsRead(messageId, userId, nickname, avatar);
+        }
+    }
+
+    @Override
+    public MessageReadResponse getReadStatus(Long messageId, int totalMembers) {
+        try {
+            MessageDocument message = getMessageById(messageId);
+            if (message == null) {
+                return MessageReadResponse.builder()
+                        .messageId(messageId)
+                        .readCount(0)
+                        .totalCount(totalMembers)
+                        .isRead(false)
+                        .readUsers(new ArrayList<>())
+                        .unreadUsers(new ArrayList<>())
+                        .build();
+            }
+
+            List<MessageReadResponse.Reader> readUsers = new ArrayList<>();
+            if (message.getReadBy() != null) {
+                for (MessageDocument.ReadRecord record : message.getReadBy()) {
+                    readUsers.add(MessageReadResponse.Reader.builder()
+                            .userId(record.getUserId())
+                            .nickname(record.getNickname())
+                            .avatar(record.getAvatar())
+                            .readTime(record.getReadTime())
+                            .build());
+                }
+            }
+
+            int readCount = message.getReadCount();
+            return MessageReadResponse.builder()
+                    .messageId(messageId)
+                    .readCount(readCount)
+                    .totalCount(totalMembers)
+                    .isRead(readCount > 0)
+                    .readUsers(readUsers)
+                    .unreadUsers(new ArrayList<>()) // 由调用方填充
+                    .build();
+        } catch (Exception e) {
+            log.error("获取消息已读状态失败: messageId={}", messageId, e);
+            return MessageReadResponse.builder()
+                    .messageId(messageId)
+                    .readCount(0)
+                    .totalCount(totalMembers)
+                    .isRead(false)
+                    .readUsers(new ArrayList<>())
+                    .unreadUsers(new ArrayList<>())
+                    .build();
+        }
+    }
+
+    // ==================== 搜索功能 ====================
 
     @Override
     public SearchResultResponse searchMessages(Long userId, SearchMessageRequest request) {
@@ -226,34 +381,7 @@ public class SearchServiceImpl implements SearchService {
         }
     }
 
-    @Override
-    public void deleteMessageIndex(Long messageId) {
-        try {
-            esClient.delete(d -> d
-                    .index(esConfig.getMessageIndex())
-                    .id(messageId.toString()));
-            log.debug("删除消息索引成功: messageId={}", messageId);
-        } catch (Exception e) {
-            log.error("删除消息索引失败: messageId={}", messageId, e);
-        }
-    }
-
-    @Override
-    public void updateMessageIndex(Message message) {
-        try {
-            esClient.update(u -> u
-                            .index(esConfig.getMessageIndex())
-                            .id(message.getId().toString())
-                            .doc(Map.of(
-                                    "content", message.getContent(),
-                                    "type", message.getType()
-                            )),
-                    MessageDocument.class);
-            log.debug("更新消息索引成功: messageId={}", message.getId());
-        } catch (Exception e) {
-            log.error("更新消息索引失败: messageId={}", message.getId(), e);
-        }
-    }
+    // ==================== 索引管理 ====================
 
     @Override
     public void initIndex() {
@@ -270,14 +398,28 @@ public class SearchServiceImpl implements SearchService {
                           "conversationId": { "type": "long" },
                           "senderId": { "type": "long" },
                           "senderName": { "type": "keyword" },
+                          "senderAvatar": { "type": "keyword" },
                           "type": { "type": "keyword" },
                           "content": {
                             "type": "text",
                             "analyzer": "ik_max_word",
                             "search_analyzer": "ik_smart"
                           },
+                          "status": { "type": "keyword" },
+                          "replyToId": { "type": "long" },
+                          "atUserIds": { "type": "long" },
+                          "readBy": {
+                            "type": "nested",
+                            "properties": {
+                              "userId": { "type": "long" },
+                              "nickname": { "type": "keyword" },
+                              "avatar": { "type": "keyword" },
+                              "readTime": { "type": "date" }
+                            }
+                          },
                           "sendTime": { "type": "date" },
-                          "createdAt": { "type": "date" }
+                          "createdAt": { "type": "date" },
+                          "updatedAt": { "type": "date" }
                         }
                       }
                     }
@@ -300,14 +442,161 @@ public class SearchServiceImpl implements SearchService {
         log.info("开始重建索引...");
     }
 
+    // ==================== 管理后台统计 ====================
+
+    @Override
+    public long countMessages() {
+        try {
+            SearchResponse<MessageDocument> response = esClient.search(s -> s
+                            .index(esConfig.getMessageIndex())
+                            .query(q -> q.matchAll(m -> m))
+                            .size(0),
+                    MessageDocument.class);
+            return response.hits().total() != null ? response.hits().total().value() : 0;
+        } catch (Exception e) {
+            log.error("统计消息总数失败", e);
+            return 0;
+        }
+    }
+
+    @Override
+    public long countMessagesByTimeRange(String startTime, String endTime) {
+        try {
+            BoolQuery.Builder boolQuery = new BoolQuery.Builder();
+
+            if (startTime != null || endTime != null) {
+                boolQuery.filter(f -> f.range(r -> {
+                    var range = r.field("sendTime");
+                    if (startTime != null) {
+                        range.gte(co.elastic.clients.json.JsonData.of(startTime));
+                    }
+                    if (endTime != null) {
+                        range.lt(co.elastic.clients.json.JsonData.of(endTime));
+                    }
+                    return range;
+                }));
+            }
+
+            SearchResponse<MessageDocument> response = esClient.search(s -> s
+                            .index(esConfig.getMessageIndex())
+                            .query(q -> q.bool(boolQuery.build()))
+                            .size(0),
+                    MessageDocument.class);
+            return response.hits().total() != null ? response.hits().total().value() : 0;
+        } catch (Exception e) {
+            log.error("统计时间范围内消息数失败", e);
+            return 0;
+        }
+    }
+
+    @Override
+    public Map<String, Long> countMessagesByType() {
+        Map<String, Long> result = new HashMap<>();
+        String[] types = {"TEXT", "IMAGE", "FILE", "CODE", "SYSTEM", "FORWARD"};
+
+        for (String type : types) {
+            try {
+                SearchResponse<MessageDocument> response = esClient.search(s -> s
+                                .index(esConfig.getMessageIndex())
+                                .query(q -> q.term(t -> t.field("type").value(type)))
+                                .size(0),
+                        MessageDocument.class);
+                long count = response.hits().total() != null ? response.hits().total().value() : 0;
+                result.put(type.toLowerCase(), count);
+            } catch (Exception e) {
+                log.error("统计消息类型 {} 数量失败", type, e);
+                result.put(type.toLowerCase(), 0L);
+            }
+        }
+        return result;
+    }
+
+    @Override
+    public AdminMessageQueryResult queryMessagesForAdmin(
+            Long conversationId, Long senderId, String type, String keyword,
+            String startTime, String endTime, int page, int size) {
+        try {
+            BoolQuery.Builder boolQuery = new BoolQuery.Builder();
+
+            // 会话过滤
+            if (conversationId != null) {
+                boolQuery.filter(f -> f.term(t -> t.field("conversationId").value(conversationId)));
+            }
+
+            // 发送者过滤
+            if (senderId != null) {
+                boolQuery.filter(f -> f.term(t -> t.field("senderId").value(senderId)));
+            }
+
+            // 消息类型过滤
+            if (type != null && !type.isBlank()) {
+                boolQuery.filter(f -> f.term(t -> t.field("type").value(type)));
+            }
+
+            // 关键词搜索
+            if (keyword != null && !keyword.isBlank()) {
+                boolQuery.must(m -> m.match(mt -> mt.field("content").query(keyword)));
+            }
+
+            // 时间范围过滤
+            if (startTime != null || endTime != null) {
+                boolQuery.filter(f -> f.range(r -> {
+                    var range = r.field("sendTime");
+                    if (startTime != null) {
+                        range.gte(co.elastic.clients.json.JsonData.of(startTime));
+                    }
+                    if (endTime != null) {
+                        range.lte(co.elastic.clients.json.JsonData.of(endTime));
+                    }
+                    return range;
+                }));
+            }
+
+            SearchResponse<MessageDocument> response = esClient.search(s -> s
+                            .index(esConfig.getMessageIndex())
+                            .query(q -> q.bool(boolQuery.build()))
+                            .from(page * size)
+                            .size(size)
+                            .sort(so -> so.field(f -> f.field("sendTime").order(co.elastic.clients.elasticsearch._types.SortOrder.Desc))),
+                    MessageDocument.class);
+
+            List<MessageDocument> messages = new ArrayList<>();
+            for (Hit<MessageDocument> hit : response.hits().hits()) {
+                if (hit.source() != null) {
+                    messages.add(hit.source());
+                }
+            }
+
+            long total = response.hits().total() != null ? response.hits().total().value() : 0;
+
+            return AdminMessageQueryResult.builder()
+                    .messages(messages)
+                    .total(total)
+                    .build();
+        } catch (Exception e) {
+            log.error("管理后台查询消息失败", e);
+            return AdminMessageQueryResult.builder()
+                    .messages(new ArrayList<>())
+                    .total(0)
+                    .build();
+        }
+    }
+
+    @Override
+    public void batchDeleteMessages(List<Long> messageIds) {
+        if (messageIds == null || messageIds.isEmpty()) return;
+
+        for (Long messageId : messageIds) {
+            deleteMessage(messageId);
+        }
+        log.info("批量删除消息完成: count={}", messageIds.size());
+    }
+
     /**
      * 获取用户可访问的会话ID列表
      */
     private List<Long> getAccessibleConversationIds(Long userId) {
-        // 简化实现：返回用户参与的所有会话ID
-        return conversationService.getUserConversations(userId).stream()
-                .map(c -> c.getId())
-                .collect(Collectors.toList());
+        return conversationMemberMapper.findConversationIdsByUser(userId);
     }
 
     /**
@@ -319,7 +608,7 @@ public class SearchServiceImpl implements SearchService {
 
         if (Conversation.TYPE_PRIVATE.equals(conversation.getType())) {
             // 私聊：返回对方用户名
-            List<Long> memberIds = conversationService.getConversationMemberIds(conversationId);
+            List<Long> memberIds = conversationMemberMapper.findMemberIdsByConversation(conversationId);
             Long otherUserId = memberIds.stream()
                     .filter(id -> !id.equals(userId))
                     .findFirst()

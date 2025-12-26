@@ -1,5 +1,5 @@
 import { get, post, put, del } from './index'
-import type { Message, PageResult, CodeSnippet } from '../types'
+import type { Message, PageResult, CodeSnippet, MessageReadInfo, ForwardType } from '../types'
 
 export interface SendMessageParams {
   conversationId: number
@@ -44,10 +44,14 @@ export const messageApi = {
   deleteMessage: (messageId: number) => del<void>(`/messages/${messageId}`),
 
   // 标记消息已读
-  markAsRead: (conversationId: number, messageId: number) =>
-    post<void>('/messages/read', { conversationId, messageId }),
+  markAsRead: (messageId: number) =>
+    post<void>(`/messages/${messageId}/read`),
 
-  // 批量标记已读
+  // 标记会话所有消息已读（更新 ES 中的已读状态）
+  markAllAsRead: (conversationId: number) =>
+    post<void>(`/messages/read/all/${conversationId}`),
+
+  // 批量标记已读（清空会话未读数）
   batchMarkAsRead: (conversationId: number) =>
     post<void>(`/messages/read-all/${conversationId}`),
 
@@ -75,5 +79,16 @@ export const messageApi = {
 
   // 批量获取消息
   getMessagesByIds: (messageIds: number[]) =>
-    post<Message[]>('/messages/batch', messageIds)
+    post<Message[]>('/messages/batch', messageIds),
+
+  // 获取消息已读状态
+  getReadStatus: (messageId: number) =>
+    get<MessageReadInfo>(`/messages/${messageId}/read-status`),
+
+  // 转发消息
+  forwardMessages: (params: {
+    messageIds: number[]
+    targetConversationIds: number[]
+    forwardType: ForwardType
+  }) => post<Message[]>('/messages/forward', params)
 }

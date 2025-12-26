@@ -6,14 +6,15 @@ import com.im.core.dto.request.SendCodeMessageRequest;
 import com.im.core.dto.response.CodeSnippetResponse;
 import com.im.core.dto.response.MessageResponse;
 import com.im.core.entity.CodeSnippet;
-import com.im.core.entity.Message;
 import com.im.core.entity.User;
 import com.im.core.mapper.CodeSnippetMapper;
-import com.im.core.mapper.MessageMapper;
 import com.im.core.mapper.UserMapper;
+import com.im.core.search.MessageDocument;
 import com.im.core.service.CodeSnippetService;
 import com.im.core.service.ConversationService;
 import com.im.core.service.MessagePushService;
+import com.im.core.service.SearchService;
+import com.im.core.util.SnowflakeIdGenerator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -31,10 +32,14 @@ import java.util.List;
 public class CodeSnippetServiceImpl implements CodeSnippetService {
 
     private final CodeSnippetMapper codeSnippetMapper;
-    private final MessageMapper messageMapper;
     private final UserMapper userMapper;
     private final ConversationService conversationService;
     private final MessagePushService messagePushService;
+    private final SearchService searchService;
+    private final SnowflakeIdGenerator idGenerator;
+
+    private static final String TYPE_CODE = "CODE";
+    private static final String STATUS_SENT = "SENT";
 
     @Override
     @Transactional
@@ -44,11 +49,9 @@ public class CodeSnippetServiceImpl implements CodeSnippetService {
             throw new BusinessException(ResultCode.FORBIDDEN, "您不是该会话的成员");
         }
 
-        // 创建消息
-        Message message = new Message();
-        message.setConversationId(request.getConversationId());
-        message.setSenderId(senderId);
-        message.setType(Message.TYPE_CODE);
+        // 获取发送者信息
+        User sender = userMapper.selectById(senderId);
+
         // 消息内容存储 JSON 格式的代码信息（供前端直接使用）
         String codeJson = String.format(
             "{\"language\":\"%s\",\"code\":%s,\"title\":%s}",
@@ -56,18 +59,29 @@ public class CodeSnippetServiceImpl implements CodeSnippetService {
             toJsonString(request.getCode()),
             request.getTitle() != null ? toJsonString(request.getTitle()) : "null"
         );
-        message.setContent(codeJson);
-        message.setReplyToId(request.getReplyToId());
-        message.setAtUserIds(request.getAtUserIds());
-        message.setStatus(Message.STATUS_SENT);
-        message.setSendTime(LocalDateTime.now());
-        message.setCreatedAt(LocalDateTime.now());
-        message.setUpdatedAt(LocalDateTime.now());
-        messageMapper.insert(message);
+
+        // 生成消息ID
+        Long messageId = idGenerator.nextId();
+
+        // 创建消息文档
+        MessageDocument message = MessageDocument.create(
+                messageId,
+                request.getConversationId(),
+                senderId,
+                sender != null ? sender.getNickname() : null,
+                sender != null ? sender.getAvatar() : null,
+                TYPE_CODE,
+                codeJson,
+                request.getReplyToId(),
+                request.getAtUserIds()
+        );
+
+        // 保存到 ES
+        searchService.saveMessage(message);
 
         // 创建代码片段
         CodeSnippet snippet = new CodeSnippet();
-        snippet.setMessageId(message.getId());
+        snippet.setMessageId(messageId);
         snippet.setLanguage(request.getLanguage().toLowerCase());
         snippet.setCode(request.getCode());
         snippet.setTitle(request.getTitle());
@@ -77,22 +91,20 @@ public class CodeSnippetServiceImpl implements CodeSnippetService {
         codeSnippetMapper.insert(snippet);
 
         // 更新会话最后一条消息
-        conversationService.updateLastMessage(request.getConversationId(), message.getId());
+        conversationService.updateLastMessage(request.getConversationId(), messageId);
 
-        // 获取发送者信息
-        User sender = userMapper.selectById(senderId);
+        // 增加其他成员的未读数
+        conversationService.incrementUnreadCount(request.getConversationId(), senderId);
 
         // 构建响应
-        MessageResponse response = MessageResponse.fromEntity(message,
-                sender != null ? sender.getNickname() : null,
-                sender != null ? sender.getAvatar() : null);
+        MessageResponse response = MessageResponse.fromDocument(message);
 
         // 推送消息
         List<Long> memberIds = conversationService.getConversationMemberIds(request.getConversationId());
         messagePushService.pushMessage(response, memberIds);
 
         log.info("代码消息发送成功: conversationId={}, messageId={}, language={}",
-                request.getConversationId(), message.getId(), request.getLanguage());
+                request.getConversationId(), messageId, request.getLanguage());
 
         return response;
     }

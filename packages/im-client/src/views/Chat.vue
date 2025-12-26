@@ -316,27 +316,45 @@
                 <!-- 消息项 -->
                 <div
                   v-else
-                  class="flex gap-3 mb-4"
+                  class="flex items-start gap-2 mb-4"
                   :class="{
-                    'flex-row-reverse': item.senderId === userStore.user?.id,
-                    'message-highlight': String(highlightedMessageId) === String(item.id)
+                    'message-highlight': String(highlightedMessageId) === String(item.id),
+                    'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/30 -mx-2 px-2 py-1 rounded-lg': isMultiSelectMode
                   }"
                   :data-message-id="item.id"
+                  @click="isMultiSelectMode && toggleMessageSelection(item)"
                 >
-                  <div class="shrink-0">
-                    <Avatar
-                      :src="item.senderId === userStore.user?.id ? userStore.user?.avatar : item.senderAvatar"
-                      :name="item.senderId === userStore.user?.id ? userStore.user?.nickname : item.senderName"
-                      size="md"
-                    />
-                  </div>
-                  <div class="max-w-[65%]">
+                  <!-- 多选复选框 - 始终在最左侧 -->
+                  <div v-if="isMultiSelectMode" class="flex items-center shrink-0 pt-2">
                     <div
-                      v-if="item.senderId !== userStore.user?.id && currentConversation?.type === 'GROUP'"
-                      class="text-xs text-text-muted mb-1"
+                      class="w-5 h-5 border-2 rounded-full flex items-center justify-center cursor-pointer transition-all"
+                      :class="isMessageSelected(item) ? 'bg-[#07c160] border-[#07c160]' : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700'"
                     >
-                      {{ item.senderName }}
+                      <svg v-if="isMessageSelected(item)" class="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/>
+                      </svg>
                     </div>
+                  </div>
+
+                  <!-- 消息内容区域 - 保持原有对齐方式 -->
+                  <div
+                    class="flex gap-3 flex-1 min-w-0"
+                    :class="{ 'flex-row-reverse': item.senderId === userStore.user?.id }"
+                  >
+                    <div class="shrink-0">
+                      <Avatar
+                        :src="item.senderId === userStore.user?.id ? userStore.user?.avatar : item.senderAvatar"
+                        :name="item.senderId === userStore.user?.id ? userStore.user?.nickname : item.senderName"
+                        size="md"
+                      />
+                    </div>
+                    <div class="max-w-[65%]">
+                      <div
+                        v-if="item.senderId !== userStore.user?.id && currentConversation?.type === 'GROUP'"
+                        class="text-xs text-text-muted mb-1"
+                      >
+                        {{ item.senderName }}
+                      </div>
                     <div
                       class="message-bubble group"
                       :class="item.senderId === userStore.user?.id ? 'message-bubble-self' : 'message-bubble-other'"
@@ -349,6 +367,20 @@
                       class="message-status mt-1 justify-end"
                     >
                       <span class="text-xs text-danger">发送失败</span>
+                    </div>
+                      <!-- 已读状态：仅显示自己发送的消息 -->
+                      <div
+                        v-if="item.senderId === userStore.user?.id && item.status !== 'FAILED'"
+                        class="flex justify-end mt-1"
+                      >
+                        <MessageReadStatus
+                          :message-id="item.id"
+                          :is-private="currentConversation?.type === 'PRIVATE'"
+                          :read-count="item.readCount"
+                          :total-count="currentConversation?.type === 'PRIVATE' ? 1 : (currentConversation?.memberCount || 0)"
+                          :is-read="item.isRead"
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -371,32 +403,50 @@
 
               <!-- 消息项 -->
               <div
-                class="flex gap-3 transition-all duration-300"
+                class="flex items-start gap-2 transition-all duration-300"
                 :class="{
-                  'flex-row-reverse': message.senderId === userStore.user?.id,
                   'animate-slide-up': message.isNew,
-                  'message-highlight': String(highlightedMessageId) === String(message.id)
+                  'message-highlight': String(highlightedMessageId) === String(message.id),
+                  'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/30 -mx-2 px-2 py-1 rounded-lg': isMultiSelectMode
                 }"
                 :data-message-id="message.id"
+                @click="isMultiSelectMode && toggleMessageSelection(message)"
               >
-                <!-- 头像 -->
-                <div class="shrink-0">
-                  <Avatar
-                    :src="message.senderId === userStore.user?.id ? userStore.user?.avatar : message.senderAvatar"
-                    :name="message.senderId === userStore.user?.id ? userStore.user?.nickname : message.senderName"
-                    size="md"
-                  />
+                <!-- 多选复选框 - 始终在最左侧 -->
+                <div v-if="isMultiSelectMode" class="flex items-center shrink-0 pt-2">
+                  <div
+                    class="w-5 h-5 border-2 rounded-full flex items-center justify-center cursor-pointer transition-all"
+                    :class="isMessageSelected(message) ? 'bg-[#07c160] border-[#07c160]' : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700'"
+                  >
+                    <svg v-if="isMessageSelected(message)" class="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 24 24">
+                      <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/>
+                    </svg>
+                  </div>
                 </div>
 
-                <!-- 消息内容 -->
-                <div class="max-w-[65%]">
-                  <!-- 发送者名称（群聊显示） -->
-                  <div
-                    v-if="message.senderId !== userStore.user?.id && currentConversation?.type === 'GROUP'"
-                    class="text-xs text-text-muted mb-1"
-                  >
-                    {{ message.senderName }}
+                <!-- 消息内容区域 - 保持原有对齐方式 -->
+                <div
+                  class="flex gap-3 flex-1 min-w-0"
+                  :class="{ 'flex-row-reverse': message.senderId === userStore.user?.id }"
+                >
+                  <!-- 头像 -->
+                  <div class="shrink-0">
+                    <Avatar
+                      :src="message.senderId === userStore.user?.id ? userStore.user?.avatar : message.senderAvatar"
+                      :name="message.senderId === userStore.user?.id ? userStore.user?.nickname : message.senderName"
+                      size="md"
+                    />
                   </div>
+
+                  <!-- 消息内容 -->
+                  <div class="max-w-[65%]">
+                    <!-- 发送者名称（群聊显示他人名字） -->
+                    <div
+                      v-if="message.senderId !== userStore.user?.id && currentConversation?.type === 'GROUP'"
+                      class="text-xs text-text-muted mb-1"
+                    >
+                      {{ message.senderName }}
+                    </div>
 
                   <!-- 消息气泡 -->
                   <div
@@ -432,12 +482,26 @@
                     </div>
                   </div>
 
-                  <!-- 消息状态（仅显示失败） -->
-                  <div
-                    v-if="message.senderId === userStore.user?.id && message.status === 'FAILED'"
-                    class="message-status mt-1 justify-end"
-                  >
-                    <span class="text-xs text-danger">发送失败</span>
+                    <!-- 消息状态（仅显示失败） -->
+                    <div
+                      v-if="message.senderId === userStore.user?.id && message.status === 'FAILED'"
+                      class="message-status mt-1 justify-end"
+                    >
+                      <span class="text-xs text-danger">发送失败</span>
+                    </div>
+                    <!-- 已读状态：仅显示自己发送的消息 -->
+                    <div
+                      v-if="message.senderId === userStore.user?.id && message.status !== 'FAILED'"
+                      class="flex justify-end mt-1"
+                    >
+                      <MessageReadStatus
+                        :message-id="message.id"
+                        :is-private="currentConversation?.type === 'PRIVATE'"
+                        :read-count="message.readCount"
+                        :total-count="currentConversation?.type === 'PRIVATE' ? 1 : (currentConversation?.memberCount || 0)"
+                        :is-read="message.isRead"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -445,8 +509,43 @@
           </component>
         </div>
 
+        <!-- 多选工具栏 -->
+        <div
+          v-if="isMultiSelectMode"
+          class="multi-select-toolbar bg-white dark:bg-sidebar-light border-t border-border dark:border-border-dark shrink-0"
+        >
+          <div class="flex items-center justify-between px-4 py-3">
+            <div class="flex items-center gap-3">
+              <button
+                class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                title="取消"
+                @click="exitMultiSelectMode"
+              >
+                <svg class="w-5 h-5 text-text-secondary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+              <span class="text-sm text-text-secondary">
+                {{ selectedMessages.length > 0 ? `已选择 ${selectedMessages.length} 条消息` : '请选择消息' }}
+              </span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button
+                class="flex items-center gap-2 px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                :disabled="selectedMessages.length === 0"
+                @click="forwardSelectedMessages"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" transform="scale(-1, 1) translate(-24, 0)" />
+                </svg>
+                转发
+              </button>
+            </div>
+          </div>
+        </div>
+
         <!-- 输入区域 -->
-        <div class="bg-white dark:bg-sidebar-light border-t border-border dark:border-border-dark shrink-0">
+        <div v-else class="bg-white dark:bg-sidebar-light border-t border-border dark:border-border-dark shrink-0">
           <!-- 工具栏 -->
           <div class="flex items-center px-4 py-2 border-b border-border dark:border-border-dark relative">
             <!-- 表情按钮 -->
@@ -814,6 +913,104 @@
         <div v-if="memberMenuVisible" class="fixed inset-0 z-40" @click="memberMenuVisible = false"></div>
       </Teleport>
 
+      <!-- 用户资料弹窗 -->
+      <Teleport to="body">
+        <Transition name="fade">
+          <div
+            v-if="showProfileModal && profileMember"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
+            @click.self="closeProfileModal"
+          >
+            <div class="bg-white dark:bg-sidebar rounded-xl shadow-2xl w-80 overflow-hidden">
+              <!-- 头部背景 -->
+              <div class="h-20 bg-gradient-to-r from-primary-500 to-primary-400 relative">
+                <button
+                  class="absolute top-3 right-3 p-1.5 rounded-full bg-black/20 hover:bg-black/30 transition-colors"
+                  @click="closeProfileModal"
+                >
+                  <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+
+              <!-- 头像和基本信息 -->
+              <div class="px-5 pb-5">
+                <div class="flex justify-center -mt-10 mb-3">
+                  <Avatar
+                    :src="profileMember.avatar"
+                    :name="profileMember.nickname"
+                    size="lg"
+                    class="ring-4 ring-white dark:ring-sidebar"
+                  />
+                </div>
+
+                <div class="text-center mb-4">
+                  <h3 class="text-lg font-semibold text-text-primary dark:text-text-primary-dark">
+                    {{ profileMember.nickname }}
+                  </h3>
+                  <p v-if="profileMember.role === 'OWNER'" class="text-xs text-primary-500 mt-1">群主</p>
+                  <p v-else-if="profileMember.role === 'ADMIN'" class="text-xs text-orange-500 mt-1">管理员</p>
+                </div>
+
+                <!-- 信息列表 -->
+                <div class="space-y-3 mb-5">
+                  <div class="flex items-center gap-3 text-sm">
+                    <svg class="w-4 h-4 text-text-muted shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                    </svg>
+                    <span class="text-text-secondary dark:text-text-secondary-dark">ID: {{ profileMember.userId }}</span>
+                  </div>
+                  <div v-if="profileMember.joinTime" class="flex items-center gap-3 text-sm">
+                    <svg class="w-4 h-4 text-text-muted shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    <span class="text-text-secondary dark:text-text-secondary-dark">
+                      加入时间: {{ new Date(profileMember.joinTime).toLocaleDateString() }}
+                    </span>
+                  </div>
+                </div>
+
+                <!-- 操作按钮 -->
+                <div v-if="profileMember.userId !== userStore.user?.id" class="flex gap-2">
+                  <button
+                    class="flex-1 btn btn-primary flex items-center justify-center gap-2"
+                    @click="startPrivateChatFromProfile"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                    </svg>
+                    发消息
+                  </button>
+                  <button
+                    v-if="!isFriend(profileMember.userId)"
+                    class="flex-1 btn btn-secondary flex items-center justify-center gap-2"
+                    @click="addFriendFromProfile"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                    </svg>
+                    加好友
+                  </button>
+                  <div
+                    v-else
+                    class="flex-1 btn btn-secondary flex items-center justify-center gap-2 opacity-60 cursor-default"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    已是好友
+                  </div>
+                </div>
+                <div v-else class="text-center text-sm text-text-muted">
+                  这是你自己
+                </div>
+              </div>
+            </div>
+          </div>
+        </Transition>
+      </Teleport>
+
       <!-- 编辑群名弹窗 -->
       <Teleport to="body">
         <div v-if="showEditGroupModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
@@ -975,6 +1172,28 @@
               </svg>
               撤回
             </button>
+            <!-- 转发 -->
+            <button
+              v-if="selectedMessage?.type !== 'REVOKED'"
+              class="w-full px-4 py-2 text-left text-sm text-text-primary dark:text-text-primary-dark hover:bg-bg-primary dark:hover:bg-bg-primary-dark flex items-center gap-2"
+              @click="openForwardDialog([selectedMessage!])"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" transform="scale(-1, 1) translate(-24, 0)" />
+              </svg>
+              转发
+            </button>
+            <!-- 多选 -->
+            <button
+              class="w-full px-4 py-2 text-left text-sm text-text-primary dark:text-text-primary-dark hover:bg-bg-primary dark:hover:bg-bg-primary-dark flex items-center gap-2"
+              @click="enterMultiSelectMode"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+              </svg>
+              多选
+            </button>
+            <div class="h-px bg-border dark:bg-border-dark my-1"></div>
             <!-- 删除 -->
             <button
               class="w-full px-4 py-2 text-left text-sm text-danger hover:bg-danger/10 flex items-center gap-2"
@@ -989,6 +1208,13 @@
         </div>
         <div v-if="messageMenuVisible" class="fixed inset-0 z-40" @click="messageMenuVisible = false"></div>
       </Teleport>
+
+      <!-- 转发弹窗 -->
+      <ForwardDialog
+        v-model:visible="showForwardDialog"
+        :messages="forwardMessages"
+        @success="handleForwardSuccess"
+      />
 
       <!-- 会话右键菜单 -->
       <Teleport to="body">
@@ -1148,6 +1374,20 @@
                               </svg>
                             </div>
                           </template>
+                          <template v-else-if="msg.type === 'FORWARD'">
+                            <div
+                              class="inline-flex items-center gap-2 px-3 py-2 bg-panel dark:bg-sidebar-light rounded-lg cursor-pointer hover:bg-panel-hover dark:hover:bg-sidebar transition-colors border border-border dark:border-border-dark"
+                              @click.stop="viewHistoryForward(msg.content)"
+                            >
+                              <svg class="w-5 h-5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                              </svg>
+                              <span class="text-sm">{{ getForwardTitle(msg.content) }}</span>
+                              <svg class="w-4 h-4 text-text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                              </svg>
+                            </div>
+                          </template>
                           <template v-else>
                             <span class="text-text-muted">[{{ msg.type }}]</span>
                           </template>
@@ -1237,6 +1477,74 @@
               <!-- 代码内容 -->
               <div class="flex-1 overflow-auto bg-[#1e1e1e]">
                 <pre class="p-5 text-sm bg-[#1e1e1e] text-gray-100"><code class="hljs font-mono leading-relaxed" v-html="historyCodeHighlighted"></code></pre>
+              </div>
+            </div>
+          </div>
+        </Transition>
+      </Teleport>
+
+      <!-- 历史转发消息预览弹窗 -->
+      <Teleport to="body">
+        <Transition name="fade">
+          <div
+            v-if="historyForwardPreview.show"
+            class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50"
+            @click.self="closeHistoryForwardPreview"
+          >
+            <div class="bg-white dark:bg-sidebar rounded-xl shadow-2xl w-[400px] max-w-[95vw] max-h-[70vh] flex flex-col overflow-hidden" @click.stop>
+              <!-- 弹窗头部 -->
+              <div class="flex items-center justify-between px-5 py-4 border-b border-border dark:border-border-dark shrink-0">
+                <h3 class="font-semibold text-text-primary dark:text-text-primary-dark flex items-center gap-2">
+                  <svg class="w-5 h-5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                  </svg>
+                  {{ historyForwardPreview.title }}
+                </h3>
+                <button
+                  class="p-1.5 text-text-muted hover:text-text-secondary rounded-lg hover:bg-panel dark:hover:bg-sidebar-light transition-colors"
+                  @click="closeHistoryForwardPreview"
+                >
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+              <!-- 消息列表 -->
+              <div class="flex-1 overflow-y-auto p-5 space-y-4">
+                <div
+                  v-for="(msg, index) in historyForwardPreview.messages"
+                  :key="index"
+                  class="space-y-1"
+                >
+                  <div class="flex items-center gap-2">
+                    <span class="text-sm font-medium text-text-primary dark:text-text-primary-dark">{{ msg.senderName }}</span>
+                    <span class="text-xs text-text-muted">{{ formatForwardTime(msg.sendTime) }}</span>
+                  </div>
+                  <div class="text-sm text-text-secondary dark:text-text-secondary-dark">
+                    <template v-if="msg.type === 'IMAGE'">
+                      <img :src="msg.content" class="max-w-[200px] max-h-[150px] rounded-lg object-cover" />
+                    </template>
+                    <template v-else-if="msg.type === 'FILE'">
+                      <div class="flex items-center gap-2 px-3 py-2 bg-panel dark:bg-sidebar-light rounded-lg">
+                        <svg class="w-5 h-5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        <span>{{ msg.content }}</span>
+                      </div>
+                    </template>
+                    <template v-else-if="msg.type === 'CODE'">
+                      <div class="px-3 py-2 bg-[#1e1e1e] rounded-lg">
+                        <pre class="text-xs text-gray-300 whitespace-pre-wrap">{{ msg.content?.substring(0, 200) }}{{ msg.content?.length > 200 ? '...' : '' }}</pre>
+                      </div>
+                    </template>
+                    <template v-else>
+                      <p class="whitespace-pre-wrap break-words">{{ msg.content }}</p>
+                    </template>
+                  </div>
+                </div>
+                <div v-if="historyForwardPreview.messages.length === 0" class="text-center text-text-muted py-8">
+                  暂无消息
+                </div>
               </div>
             </div>
           </div>
@@ -1361,6 +1669,8 @@ import { detectLanguage, highlightCode, getLanguageName } from '@im/shared/utils
 import MessageContent from '@/components/MessageContent.vue'
 import EmojiPicker from '@/components/EmojiPicker.vue'
 import Avatar from '@/components/Avatar.vue'
+import MessageReadStatus from '@/components/MessageReadStatus.vue'
+import ForwardDialog from '@/components/ForwardDialog.vue'
 import { useToast } from '@/composables/useToast'
 import { useConfirm } from '@/composables/useConfirm'
 import { useUserSettings } from '@/composables/useUserSettings'
@@ -1403,6 +1713,10 @@ const selectedMember = ref<GroupMember | null>(null)
 const friendIds = ref<number[]>([])
 const friends = ref<any[]>([])
 
+// 用户资料弹窗
+const showProfileModal = ref(false)
+const profileMember = ref<GroupMember | null>(null)
+
 // 群侧边栏标签页：members-成员, files-文件
 const sidebarTab = ref<'members' | 'files'>('members')
 const groupFiles = ref<GroupFile[]>([])
@@ -1421,6 +1735,14 @@ const selectedFriendsToInvite = ref<number[]>([])
 const messageMenuVisible = ref(false)
 const messageMenuPosition = ref({ x: 0, y: 0 })
 const selectedMessage = ref<Message | null>(null)
+
+// 多选模式
+const isMultiSelectMode = ref(false)
+const selectedMessages = ref<Message[]>([])
+
+// 转发弹窗
+const showForwardDialog = ref(false)
+const forwardMessages = ref<Message[]>([])
 
 // @提醒功能
 const showMentionPicker = ref(false)
@@ -1787,8 +2109,11 @@ const selectConversation = async (conversation: Conversation) => {
     // 标记会话已读
     if (msgList.length > 0) {
       const lastMsg = msgList[msgList.length - 1]
+      // 清空会话未读计数
       await conversationApi.markAsRead(conversation.id, lastMsg.id)
       conversationStore.updateConversation(conversation.id, { unreadCount: 0 })
+      // 标记所有消息已读（更新 ES 中的已读状态，触发已读回执）
+      messageApi.markAllAsRead(conversation.id).catch(console.error)
     }
   } catch (error) {
     console.error('Failed to load messages:', error)
@@ -1866,14 +2191,14 @@ const showMemberMenu = (event: MouseEvent, member: GroupMember) => {
 const startPrivateChat = async (member: GroupMember) => {
   memberMenuVisible.value = false
   try {
-    const conversation = await conversationApi.createConversation({
-      type: 'PRIVATE',
-      targetUserId: member.userId
-    })
-    await conversationStore.fetchConversations()
+    // 使用 getOrCreatePrivateConversation 更可靠
+    const conversation = await conversationApi.getOrCreatePrivateConversation(member.userId)
+    // 确保会话列表中有这个会话
+    conversationStore.addConversation(conversation)
     router.push(`/chat/${conversation.id}`)
   } catch (error: any) {
-    toast.error(error.response?.data?.message || '创建私聊失败')
+    console.error('创建私聊失败:', error)
+    toast.error(error.response?.data?.message || error.message || '创建私聊失败')
   }
 }
 
@@ -1892,8 +2217,28 @@ const addFriend = async (member: GroupMember) => {
 // 查看资料
 const viewProfile = (member: GroupMember) => {
   memberMenuVisible.value = false
-  // TODO: 打开用户资料弹窗
-  toast.info(`查看 ${member.nickname} 的资料`)
+  profileMember.value = member
+  showProfileModal.value = true
+}
+
+// 关闭用户资料弹窗
+const closeProfileModal = () => {
+  showProfileModal.value = false
+  profileMember.value = null
+}
+
+// 从资料弹窗发起私聊
+const startPrivateChatFromProfile = async () => {
+  if (!profileMember.value) return
+  closeProfileModal()
+  await startPrivateChat(profileMember.value)
+}
+
+// 从资料弹窗添加好友
+const addFriendFromProfile = async () => {
+  if (!profileMember.value) return
+  closeProfileModal()
+  await addFriend(profileMember.value)
 }
 
 // 检查当前用户角色
@@ -2036,6 +2381,63 @@ const deleteMessage = async () => {
   } catch (error: any) {
     toast.error(error.response?.data?.message || '删除失败')
   }
+}
+
+// 进入多选模式
+const enterMultiSelectMode = () => {
+  messageMenuVisible.value = false
+  isMultiSelectMode.value = true
+  selectedMessages.value = []
+  // 如果当前有选中的消息，自动选中它
+  if (selectedMessage.value) {
+    selectedMessages.value.push(selectedMessage.value)
+  }
+}
+
+// 退出多选模式
+const exitMultiSelectMode = () => {
+  isMultiSelectMode.value = false
+  selectedMessages.value = []
+}
+
+// 切换消息选中状态
+const toggleMessageSelection = (message: Message) => {
+  const index = selectedMessages.value.findIndex(m => m.id === message.id)
+  if (index >= 0) {
+    selectedMessages.value.splice(index, 1)
+  } else {
+    // 最多选择20条
+    if (selectedMessages.value.length < 20) {
+      selectedMessages.value.push(message)
+    }
+  }
+}
+
+// 检查消息是否被选中
+const isMessageSelected = (message: Message) => {
+  return selectedMessages.value.some(m => m.id === message.id)
+}
+
+// 打开转发弹窗
+const openForwardDialog = (messages: Message[]) => {
+  messageMenuVisible.value = false
+  // 按时间排序
+  forwardMessages.value = [...messages].sort((a, b) =>
+    new Date(a.sendTime).getTime() - new Date(b.sendTime).getTime()
+  )
+  showForwardDialog.value = true
+}
+
+// 转发选中的消息
+const forwardSelectedMessages = () => {
+  if (selectedMessages.value.length === 0) return
+  openForwardDialog(selectedMessages.value)
+}
+
+// 转发成功回调
+const handleForwardSuccess = () => {
+  toast.success('转发成功')
+  exitMultiSelectMode()
 }
 
 // @提醒相关函数（带防抖）
@@ -2786,6 +3188,85 @@ const closeHistoryCodePreview = () => {
   }
 }
 
+// 获取转发消息标题
+const getForwardTitle = (content: string): string => {
+  try {
+    const parsed = JSON.parse(content)
+    return parsed.title || '聊天记录'
+  } catch {
+    return '聊天记录'
+  }
+}
+
+// 查看历史记录中的转发消息
+const historyForwardPreview = ref<{
+  show: boolean
+  title: string
+  messages: any[]
+}>({
+  show: false,
+  title: '',
+  messages: []
+})
+
+const viewHistoryForward = (content: string) => {
+  try {
+    const parsed = JSON.parse(content)
+    historyForwardPreview.value = {
+      show: true,
+      title: parsed.title || '聊天记录',
+      messages: parsed.messages || []
+    }
+  } catch {
+    historyForwardPreview.value = {
+      show: true,
+      title: '聊天记录',
+      messages: []
+    }
+  }
+}
+
+// 关闭历史转发预览
+const closeHistoryForwardPreview = () => {
+  historyForwardPreview.value = {
+    show: false,
+    title: '',
+    messages: []
+  }
+}
+
+// 格式化转发消息中的时间
+const formatForwardTime = (time: string) => {
+  if (!time) return ''
+  const date = new Date(time)
+  const now = new Date()
+  const isToday = date.toDateString() === now.toDateString()
+  const hours = String(date.getHours()).padStart(2, '0')
+  const minutes = String(date.getMinutes()).padStart(2, '0')
+  if (isToday) {
+    return `${hours}:${minutes}`
+  }
+  const month = date.getMonth() + 1
+  const day = date.getDate()
+  return `${month}/${day} ${hours}:${minutes}`
+}
+
+// 获取转发消息预览文本
+const getForwardMessagePreview = (msg: any): string => {
+  switch (msg.type) {
+    case 'IMAGE':
+      return '[图片]'
+    case 'FILE':
+      return '[文件]'
+    case 'CODE':
+      return '[代码]'
+    case 'FORWARD':
+      return '[聊天记录]'
+    default:
+      return msg.content?.length > 50 ? msg.content.substring(0, 50) + '...' : (msg.content || '')
+  }
+}
+
 // 复制历史代码
 const copyHistoryCode = async () => {
   const code = historyCodePreview.value.content
@@ -3178,8 +3659,10 @@ const handleWebSocketMessage = (wsMessage: WSMessage) => {
       // 当前会话打开时，自动标记已读（非自己发的消息）
       // 滚动由 messages watch 处理
       if (!isOwnMessage) {
+        // 标记单条消息已读（更新ES中的已读状态，触发已读回执）
+        messageApi.markAsRead(message.id).catch(console.error)
+        // 清空会话未读数
         conversationApi.markAsRead(convId, message.id).catch(console.error)
-        // 清除未读数
         conversationStore.updateConversation(convId, { unreadCount: 0 })
       }
     }
@@ -3281,6 +3764,34 @@ const handleGroupEvent = (wsMessage: WSMessage) => {
 let unsubscribe: (() => void) | null = null
 let unsubscribeGroup: (() => void) | null = null
 let unsubscribeRevoke: (() => void) | null = null
+let unsubscribeRead: (() => void) | null = null
+
+// 处理已读回执事件
+const handleReadEvent = (wsMessage: WSMessage) => {
+  const readData = wsMessage.data as {
+    messageId: number | string
+    userId: number | string
+    conversationId: number | string
+  }
+
+  const { messageId, conversationId } = readData
+  const currentUserId = userStore.user?.id
+
+  // 只更新自己发送的消息的已读状态
+  const messages = messageStore.getMessages(conversationId)
+  const message = messages.find(
+    m => String(m.id) === String(messageId) && String(m.senderId) === String(currentUserId)
+  )
+
+  if (message) {
+    // 增加已读计数
+    const newReadCount = (message.readCount || 0) + 1
+    messageStore.updateMessage(conversationId, messageId, {
+      readCount: newReadCount,
+      isRead: true
+    })
+  }
+}
 
 const registerMessageHandler = () => {
   const ws = getWebSocket()
@@ -3288,6 +3799,7 @@ const registerMessageHandler = () => {
     unsubscribe = ws.on('MESSAGE', handleWebSocketMessage)
     unsubscribeGroup = ws.on('GROUP_EVENT', handleGroupEvent)
     unsubscribeRevoke = ws.on('REVOKE', handleRevokeEvent)
+    unsubscribeRead = ws.on('READ', handleReadEvent)
     return true
   }
   return false
@@ -3327,6 +3839,10 @@ onUnmounted(() => {
   if (unsubscribeRevoke) {
     unsubscribeRevoke()
     unsubscribeRevoke = null
+  }
+  if (unsubscribeRead) {
+    unsubscribeRead()
+    unsubscribeRead = null
   }
 
   // 移除点击事件监听

@@ -43,6 +43,11 @@ public class MessageReadStatusResponse {
     private List<ReadUser> readUsers;
 
     /**
+     * 未读用户列表
+     */
+    private List<UnreadUser> unreadUsers;
+
+    /**
      * 已读用户信息
      */
     @Data
@@ -54,5 +59,18 @@ public class MessageReadStatusResponse {
         private String nickname;
         private String avatar;
         private LocalDateTime readTime;
+    }
+
+    /**
+     * 未读用户信息
+     */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class UnreadUser {
+        private Long userId;
+        private String nickname;
+        private String avatar;
     }
 }

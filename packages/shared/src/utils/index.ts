@@ -362,3 +362,60 @@ export const detectLanguage = (code: string): string => {
 export const getSupportedLanguages = (): string[] => {
   return hljs.listLanguages()
 }
+
+/**
+ * 消息通知声音播放器
+ * 使用 Web Audio API 生成简单的提示音
+ */
+let audioContext: AudioContext | null = null
+
+const getAudioContext = (): AudioContext => {
+  if (!audioContext) {
+    audioContext = new (window.AudioContext || (window as any).webkitAudioContext)()
+  }
+  return audioContext
+}
+
+/**
+ * 播放消息通知声音
+ * 生成一个简短的"叮"声
+ */
+export const playNotificationSound = (): void => {
+  try {
+    const ctx = getAudioContext()
+
+    // 如果 AudioContext 被暂停，尝试恢复
+    if (ctx.state === 'suspended') {
+      ctx.resume()
+    }
+
+    const now = ctx.currentTime
+
+    // 创建振荡器（产生声音）
+    const oscillator = ctx.createOscillator()
+    oscillator.type = 'sine'  // 正弦波，声音柔和
+    oscillator.frequency.setValueAtTime(880, now)  // A5 音符
+    oscillator.frequency.exponentialRampToValueAtTime(440, now + 0.1)  // 降到 A4
+
+    // 创建增益节点（控制音量）
+    const gainNode = ctx.createGain()
+    gainNode.gain.setValueAtTime(0.3, now)  // 初始音量
+    gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.3)  // 淡出
+
+    // 连接节点
+    oscillator.connect(gainNode)
+    gainNode.connect(ctx.destination)
+
+    // 播放声音
+    oscillator.start(now)
+    oscillator.stop(now + 0.3)
+
+    // 清理
+    oscillator.onended = () => {
+      oscillator.disconnect()
+      gainNode.disconnect()
+    }
+  } catch (error) {
+    console.warn('Failed to play notification sound:', error)
+  }
+}

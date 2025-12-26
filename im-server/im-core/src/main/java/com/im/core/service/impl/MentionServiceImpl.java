@@ -2,14 +2,14 @@ package com.im.core.service.impl;
 
 import com.im.core.dto.response.MessageResponse;
 import com.im.core.entity.MentionRecord;
-import com.im.core.entity.Message;
 import com.im.core.entity.User;
 import com.im.core.mapper.MentionRecordMapper;
-import com.im.core.mapper.MessageMapper;
 import com.im.core.mapper.UserMapper;
+import com.im.core.search.MessageDocument;
 import com.im.core.service.ConversationService;
 import com.im.core.service.MentionService;
 import com.im.core.service.MessagePushService;
+import com.im.core.service.SearchService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -17,8 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
@@ -30,10 +31,10 @@ import java.util.stream.Collectors;
 public class MentionServiceImpl implements MentionService {
 
     private final MentionRecordMapper mentionRecordMapper;
-    private final MessageMapper messageMapper;
     private final UserMapper userMapper;
     private final ConversationService conversationService;
     private final MessagePushService messagePushService;
+    private final SearchService searchService;
 
     @Override
     @Transactional
@@ -87,26 +88,15 @@ public class MentionServiceImpl implements MentionService {
             return new ArrayList<>();
         }
 
-        List<Message> messages = messageMapper.selectBatchIds(messageIds);
-
-        // 批量获取发送者信息
-        List<Long> senderIds = messages.stream()
-                .map(Message::getSenderId)
-                .distinct()
+        // 从ES获取消息
+        List<MessageDocument> messages = messageIds.stream()
+                .map(searchService::getMessageById)
+                .filter(Objects::nonNull)
+                .sorted(Comparator.comparingLong(MessageDocument::getId).reversed())
                 .collect(Collectors.toList());
-        Map<Long, User> senderMap = userMapper.selectBatchIds(senderIds).stream()
-                .collect(Collectors.toMap(User::getId, u -> u));
-
-        // 按ID倒序排列
-        messages.sort((a, b) -> b.getId().compareTo(a.getId()));
 
         return messages.stream()
-                .map(message -> {
-                    User sender = senderMap.get(message.getSenderId());
-                    return MessageResponse.fromEntity(message,
-                            sender != null ? sender.getNickname() : null,
-                            sender != null ? sender.getAvatar() : null);
-                })
+                .map(MessageResponse::fromDocument)
                 .collect(Collectors.toList());
     }
 

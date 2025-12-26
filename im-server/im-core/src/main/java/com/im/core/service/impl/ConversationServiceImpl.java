@@ -8,14 +8,14 @@ import com.im.core.dto.response.ConversationResponse;
 import com.im.core.dto.response.MessageResponse;
 import com.im.core.entity.Conversation;
 import com.im.core.entity.ConversationMember;
-import com.im.core.entity.Message;
 import com.im.core.entity.User;
 import com.im.core.mapper.ConversationMapper;
 import com.im.core.mapper.ConversationMemberMapper;
-import com.im.core.mapper.MessageMapper;
 import com.im.core.mapper.UserMapper;
+import com.im.core.search.MessageDocument;
 import com.im.core.service.ConversationService;
 import com.im.core.service.OnlineStatusService;
+import com.im.core.service.SearchService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -36,9 +36,9 @@ public class ConversationServiceImpl implements ConversationService {
 
     private final ConversationMapper conversationMapper;
     private final ConversationMemberMapper memberMapper;
-    private final MessageMapper messageMapper;
     private final UserMapper userMapper;
     private final OnlineStatusService onlineStatusService;
+    private final SearchService searchService;
 
     @Override
     @Transactional
@@ -173,12 +173,9 @@ public class ConversationServiceImpl implements ConversationService {
 
         // 获取最后一条消息
         if (conversation.getLastMessageId() != null) {
-            Message lastMessage = messageMapper.selectById(conversation.getLastMessageId());
+            MessageDocument lastMessage = searchService.getMessageById(conversation.getLastMessageId());
             if (lastMessage != null) {
-                User sender = userMapper.selectById(lastMessage.getSenderId());
-                response.setLastMessage(MessageResponse.fromEntity(lastMessage,
-                        sender != null ? sender.getNickname() : null,
-                        sender != null ? sender.getAvatar() : null));
+                response.setLastMessage(MessageResponse.fromDocument(lastMessage));
             }
         }
 
@@ -250,12 +247,9 @@ public class ConversationServiceImpl implements ConversationService {
 
             // 获取最后一条消息
             if (conversation.getLastMessageId() != null) {
-                Message lastMessage = messageMapper.selectById(conversation.getLastMessageId());
+                MessageDocument lastMessage = searchService.getMessageById(conversation.getLastMessageId());
                 if (lastMessage != null) {
-                    User sender = userMapper.selectById(lastMessage.getSenderId());
-                    response.setLastMessage(MessageResponse.fromEntity(lastMessage,
-                            sender != null ? sender.getNickname() : null,
-                            sender != null ? sender.getAvatar() : null));
+                    response.setLastMessage(MessageResponse.fromDocument(lastMessage));
                 }
             }
 
@@ -279,15 +273,16 @@ public class ConversationServiceImpl implements ConversationService {
     @Override
     @Transactional
     public void updateLastMessage(Long conversationId, Long messageId) {
-        Message message = messageMapper.selectById(messageId);
-        if (message == null) {
-            return;
-        }
+        MessageDocument message = searchService.getMessageById(messageId);
 
         Conversation conversation = conversationMapper.selectById(conversationId);
         if (conversation != null) {
             conversation.setLastMessageId(messageId);
-            conversation.setLastMessageTime(message.getSendTime());
+            if (message != null && message.getSendTime() != null) {
+                conversation.setLastMessageTime(LocalDateTime.parse(message.getSendTime()));
+            } else {
+                conversation.setLastMessageTime(LocalDateTime.now());
+            }
             conversation.setUpdatedAt(LocalDateTime.now());
             conversationMapper.updateById(conversation);
         }
@@ -349,6 +344,11 @@ public class ConversationServiceImpl implements ConversationService {
     @Override
     public ConversationMember getMember(Long userId, Long conversationId) {
         return memberMapper.findByConversationAndUser(conversationId, userId);
+    }
+
+    @Override
+    public void incrementUnreadCount(Long conversationId, Long excludeUserId) {
+        memberMapper.incrementUnreadCount(conversationId, excludeUserId);
     }
 
     /**

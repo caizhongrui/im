@@ -63,13 +63,14 @@ public class FileServiceImpl implements FileService {
             }
 
             // 设置桶策略为公开读取，这样文件URL永不过期
+            // 使用 MinIO 推荐的简化格式
             String publicReadPolicy = """
                 {
                     "Version": "2012-10-17",
                     "Statement": [
                         {
                             "Effect": "Allow",
-                            "Principal": {"AWS": ["*"]},
+                            "Principal": "*",
                             "Action": ["s3:GetObject"],
                             "Resource": ["arn:aws:s3:::%s/*"]
                         }
@@ -81,7 +82,7 @@ public class FileServiceImpl implements FileService {
                     .bucket(minioConfig.getBucket())
                     .config(publicReadPolicy)
                     .build());
-            log.info("设置MinIO桶公开读取策略: {}", minioConfig.getBucket());
+            log.info("设置MinIO桶公开读取策略成功: {}", minioConfig.getBucket());
         } catch (Exception e) {
             log.error("初始化MinIO桶失败", e);
         }

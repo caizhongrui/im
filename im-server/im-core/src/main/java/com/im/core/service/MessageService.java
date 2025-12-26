@@ -1,5 +1,6 @@
 package com.im.core.service;
 
+import com.im.core.dto.request.ForwardMessageRequest;
 import com.im.core.dto.request.SendMessageRequest;
 import com.im.core.dto.response.MessageResponse;
 
@@ -49,4 +50,19 @@ public interface MessageService {
      * 更新消息状态
      */
     void updateMessageStatus(Long messageId, String status);
+
+    /**
+     * 标记消息已读
+     */
+    void markAsRead(Long userId, Long messageId);
+
+    /**
+     * 获取消息已读状态
+     */
+    com.im.core.dto.response.MessageReadResponse getReadStatus(Long userId, Long messageId);
+
+    /**
+     * 转发消息
+     */
+    List<MessageResponse> forwardMessages(Long userId, ForwardMessageRequest request);
 }

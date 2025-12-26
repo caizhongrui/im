@@ -87,6 +87,9 @@ export interface Message {
   createdAt: string
   updatedAt?: string
   isNew?: boolean  // 前端标记新消息动画
+  // 已读状态
+  readCount?: number  // 已读人数
+  isRead?: boolean    // 是否已读（私聊用）
 }
 
 export enum MessageType {
@@ -95,7 +98,28 @@ export enum MessageType {
   FILE = 'FILE',
   CODE = 'CODE',
   SYSTEM = 'SYSTEM',
-  REVOKED = 'REVOKED'
+  REVOKED = 'REVOKED',
+  FORWARD = 'FORWARD'  // 合并转发的聊天记录
+}
+
+// 转发类型
+export enum ForwardType {
+  SINGLE = 'SINGLE',  // 逐条转发
+  MERGE = 'MERGE'     // 合并转发
+}
+
+// 合并转发消息内容结构
+export interface ForwardMessageContent {
+  title: string           // 标题，如"张三和李四的聊天记录"
+  messages: ForwardedMessage[]  // 消息列表
+}
+
+// 转发的消息项
+export interface ForwardedMessage {
+  senderName: string
+  content: string
+  type: string
+  sendTime: string
 }
 
 export enum MessageStatus {
@@ -105,6 +129,32 @@ export enum MessageStatus {
   READ = 'READ',
   REVOKED = 'REVOKED',
   FAILED = 'FAILED'
+}
+
+// 消息已读状态类型
+export interface MessageReader {
+  userId: number
+  nickname: string
+  avatar: string
+  readTime: string
+}
+
+// 未读成员信息
+export interface MessageUnreader {
+  userId: number
+  nickname: string
+  avatar: string
+}
+
+export interface MessageReadInfo {
+  messageId: number
+  readCount: number      // 已读人数
+  totalCount: number     // 总人数（群聊用，私聊为1）
+  allRead?: boolean      // 是否全部已读
+  isRead?: boolean       // 是否已读（兼容）
+  readers?: MessageReader[]    // 已读成员列表（兼容旧字段名）
+  readUsers?: MessageReader[]  // 已读成员列表
+  unreadUsers?: MessageUnreader[]  // 未读成员列表
 }
 
 // 群组相关类型

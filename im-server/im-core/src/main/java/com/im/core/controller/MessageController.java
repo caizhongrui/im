@@ -1,7 +1,9 @@
 package com.im.core.controller;
 
 import com.im.common.result.Result;
+import com.im.core.dto.request.ForwardMessageRequest;
 import com.im.core.dto.request.SendMessageRequest;
+import com.im.core.dto.response.MessageReadResponse;
 import com.im.core.dto.response.MessageResponse;
 import com.im.core.security.UserPrincipal;
 import com.im.core.service.MessageService;
@@ -100,5 +102,38 @@ public class MessageController {
             @RequestBody List<Long> messageIds) {
         List<MessageResponse> messages = messageService.getMessagesByIds(principal.getId(), messageIds);
         return Result.success(messages);
+    }
+
+    /**
+     * 标记消息已读
+     */
+    @PostMapping("/{messageId}/read")
+    public Result<Void> markAsRead(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable Long messageId) {
+        messageService.markAsRead(principal.getId(), messageId);
+        return Result.success();
+    }
+
+    /**
+     * 获取消息已读状态
+     */
+    @GetMapping("/{messageId}/read-status")
+    public Result<MessageReadResponse> getReadStatus(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable Long messageId) {
+        MessageReadResponse response = messageService.getReadStatus(principal.getId(), messageId);
+        return Result.success(response);
+    }
+
+    /**
+     * 转发消息
+     */
+    @PostMapping("/forward")
+    public Result<List<MessageResponse>> forwardMessages(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody ForwardMessageRequest request) {
+        List<MessageResponse> responses = messageService.forwardMessages(principal.getId(), request);
+        return Result.success(responses);
     }
 }

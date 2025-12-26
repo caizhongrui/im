@@ -1,12 +1,13 @@
 package com.im.core.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.im.core.dto.request.SyncMessagesRequest;
 import com.im.core.dto.response.*;
 import com.im.core.entity.*;
 import com.im.core.mapper.*;
+import com.im.core.search.MessageDocument;
 import com.im.core.service.ConversationService;
 import com.im.core.service.MessagePushService;
+import com.im.core.service.SearchService;
 import com.im.core.service.SyncService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,10 +28,9 @@ public class SyncServiceImpl implements SyncService {
 
     private final DeviceSessionMapper deviceSessionMapper;
     private final ConversationMemberMapper conversationMemberMapper;
-    private final MessageMapper messageMapper;
-    private final UserMapper userMapper;
     private final ConversationService conversationService;
     private final MessagePushService messagePushService;
+    private final SearchService searchService;
 
     /**
      * 默认每个会话同步的消息数量
@@ -85,18 +85,13 @@ public class SyncServiceImpl implements SyncService {
         boolean hasMore = false;
 
         for (ConversationResponse conversation : conversations) {
-            List<Message> newMessages = findNewMessages(
+            List<MessageDocument> newMessages = findNewMessages(
                     conversation.getId(), lastSyncMessageId, limit);
 
             if (!newMessages.isEmpty()) {
                 // 转换为响应对象
                 List<MessageResponse> messageResponses = newMessages.stream()
-                        .map(msg -> {
-                            User sender = userMapper.selectById(msg.getSenderId());
-                            return MessageResponse.fromEntity(msg,
-                                    sender != null ? sender.getNickname() : null,
-                                    sender != null ? sender.getAvatar() : null);
-                        })
+                        .map(MessageResponse::fromDocument)
                         .collect(Collectors.toList());
 
                 messagesByConversation.put(conversation.getId(), messageResponses);
@@ -104,7 +99,7 @@ public class SyncServiceImpl implements SyncService {
 
                 // 更新最大消息ID
                 Long conversationMaxId = newMessages.stream()
-                        .mapToLong(Message::getId)
+                        .mapToLong(MessageDocument::getId)
                         .max()
                         .orElse(0L);
                 if (conversationMaxId > maxMessageId) {
@@ -246,15 +241,18 @@ public class SyncServiceImpl implements SyncService {
 
     /**
      * 查询新消息
+     * 注意：这里使用ES查询，返回的是比lastMessageId更大的消息
      */
-    private List<Message> findNewMessages(Long conversationId, Long lastMessageId, int limit) {
-        LambdaQueryWrapper<Message> query = new LambdaQueryWrapper<>();
-        query.eq(Message::getConversationId, conversationId)
-                .gt(Message::getId, lastMessageId)
-                .eq(Message::getDeleted, 0)
-                .orderByAsc(Message::getId)
-                .last("LIMIT " + limit);
+    private List<MessageDocument> findNewMessages(Long conversationId, Long lastMessageId, int limit) {
+        // 从ES获取消息，getConversationMessages返回的是按ID降序的消息
+        // 我们需要获取大于lastMessageId的消息
+        List<MessageDocument> allMessages = searchService.getConversationMessages(conversationId, null, limit * 2);
 
-        return messageMapper.selectList(query);
+        // 过滤出大于lastMessageId的消息，并按ID升序排列
+        return allMessages.stream()
+                .filter(msg -> msg.getId() > lastMessageId)
+                .sorted(Comparator.comparingLong(MessageDocument::getId))
+                .limit(limit)
+                .collect(Collectors.toList());
     }
 }
