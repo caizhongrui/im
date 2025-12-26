@@ -2038,26 +2038,31 @@ const deleteMessage = async () => {
   }
 }
 
-// @提醒相关函数
+// @提醒相关函数（带防抖）
+let mentionInputTimer: number | null = null
 const handleInputForMention = (e: Event) => {
-  const textarea = e.target as HTMLTextAreaElement
-  const text = textarea.value
-  const cursorPos = textarea.selectionStart
+  // 使用防抖减少频繁的字符串处理
+  if (mentionInputTimer) clearTimeout(mentionInputTimer)
+  mentionInputTimer = window.setTimeout(() => {
+    const textarea = e.target as HTMLTextAreaElement
+    const text = textarea.value
+    const cursorPos = textarea.selectionStart
 
-  // 检查光标前是否有 @
-  const textBeforeCursor = text.slice(0, cursorPos)
-  const lastAtIndex = textBeforeCursor.lastIndexOf('@')
+    // 检查光标前是否有 @
+    const textBeforeCursor = text.slice(0, cursorPos)
+    const lastAtIndex = textBeforeCursor.lastIndexOf('@')
 
-  if (lastAtIndex !== -1) {
-    const textAfterAt = textBeforeCursor.slice(lastAtIndex + 1)
-    // 如果 @ 后面没有空格，显示提醒选择器
-    if (!textAfterAt.includes(' ') && currentConversation.value?.type === 'GROUP') {
-      mentionSearchKeyword.value = textAfterAt
-      showMentionPicker.value = true
-      return
+    if (lastAtIndex !== -1) {
+      const textAfterAt = textBeforeCursor.slice(lastAtIndex + 1)
+      // 如果 @ 后面没有空格，显示提醒选择器
+      if (!textAfterAt.includes(' ') && currentConversation.value?.type === 'GROUP') {
+        mentionSearchKeyword.value = textAfterAt
+        showMentionPicker.value = true
+        return
+      }
     }
-  }
-  showMentionPicker.value = false
+    showMentionPicker.value = false
+  }, 100)
 }
 
 const selectMention = (member: GroupMember) => {
@@ -2483,9 +2488,14 @@ const isAtBottom = () => {
 const wasAtBottom = ref(true)
 const isLocatingMessage = ref(false) // 是否正在定位消息，防止自动滚动干扰
 
-// 监听滚动事件，记录用户位置
+// 监听滚动事件，使用 requestAnimationFrame 节流
+let scrollRafId: number | null = null
 const handleScroll = () => {
-  wasAtBottom.value = isAtBottom()
+  if (scrollRafId) return
+  scrollRafId = requestAnimationFrame(() => {
+    wasAtBottom.value = isAtBottom()
+    scrollRafId = null
+  })
 }
 
 // 滚动到底部
@@ -3321,6 +3331,18 @@ onUnmounted(() => {
 
   // 移除点击事件监听
   document.removeEventListener('click', handleClickOutside)
+
+  // 清理滚动节流
+  if (scrollRafId) {
+    cancelAnimationFrame(scrollRafId)
+    scrollRafId = null
+  }
+
+  // 清理@提醒防抖
+  if (mentionInputTimer) {
+    clearTimeout(mentionInputTimer)
+    mentionInputTimer = null
+  }
 })
 </script>
 

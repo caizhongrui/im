@@ -13,6 +13,8 @@
     v-else-if="src"
     :src="src"
     :class="[sizeClass, 'rounded-full object-cover']"
+    loading="lazy"
+    decoding="async"
     @error="handleError"
   />
   <!-- 默认头像（首字母） -->
