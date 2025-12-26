@@ -18,10 +18,13 @@ export interface User {
 // 显示模式
 export type DisplayMode = 'normal' | 'compact' | 'minimal'
 
+// 主题模式：浅色、深色、跟随系统
+export type ThemeMode = 'light' | 'dark' | 'system'
+
 // 用户设置配置
 export interface UserSettings {
   theme: string          // 主题色：支持任意 hex 颜色（如 #3b82f6）
-  darkMode: boolean      // 深色模式
+  themeMode: ThemeMode   // 主题模式：light-浅色, dark-深色, system-跟随系统
   displayMode: DisplayMode  // 显示模式：normal-正常, compact-精简, minimal-极简
   notification: boolean  // 桌面通知
   sound: boolean         // 消息声音
@@ -30,7 +33,7 @@ export interface UserSettings {
 // 默认用户设置
 export const DEFAULT_USER_SETTINGS: UserSettings = {
   theme: '#3b82f6',     // 天空蓝
-  darkMode: false,
+  themeMode: 'system',  // 默认跟随系统
   displayMode: 'normal',
   notification: true,
   sound: true,

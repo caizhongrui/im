@@ -48,16 +48,24 @@
             </div>
           </div>
 
-          <!-- 深色模式 -->
-          <div class="settings-row">
+          <!-- 主题模式 -->
+          <div class="settings-row flex-col !items-start gap-3">
             <div class="settings-label">
-              <span class="settings-title">深色模式</span>
-              <span class="settings-desc">使用深色主题减少眼睛疲劳</span>
+              <span class="settings-title">外观模式</span>
+              <span class="settings-desc">选择浅色、深色或跟随系统设置</span>
             </div>
-            <label class="toggle">
-              <input type="checkbox" :checked="darkMode" @change="updateSetting('darkMode', !darkMode)" />
-              <span class="toggle-slider"></span>
-            </label>
+            <div class="flex gap-2 w-full">
+              <button
+                v-for="(mode, key) in THEME_MODES"
+                :key="key"
+                class="theme-mode-btn"
+                :class="{ 'theme-mode-btn-active': themeMode === key }"
+                @click="updateSetting('themeMode', key)"
+              >
+                <span class="text-base">{{ mode.icon }}</span>
+                <span class="font-medium">{{ mode.name }}</span>
+              </button>
+            </div>
           </div>
 
           <!-- 显示模式 -->
@@ -259,11 +267,12 @@ const toast = useToast()
 const conversationStore = useConversationStore()
 const {
   theme,
-  darkMode,
+  themeMode,
   displayMode,
   notification,
   sound,
   updateSetting,
+  THEME_MODES,
 } = useUserSettings()
 
 const appVersion = ref('1.0.0')
@@ -509,6 +518,21 @@ const syncHistoryMessages = async () => {
 
 .color-picker:hover {
   @apply border-gray-400 dark:border-gray-400;
+}
+
+/* 主题模式按钮 */
+.theme-mode-btn {
+  @apply flex-1 py-2.5 px-3 rounded-lg text-sm text-center transition-all;
+  @apply border border-gray-200 dark:border-gray-600;
+  @apply text-gray-600 dark:text-gray-400;
+  @apply hover:border-gray-300 dark:hover:border-gray-500;
+  @apply flex items-center justify-center gap-1.5;
+}
+
+.theme-mode-btn-active {
+  border-color: var(--color-primary);
+  background-color: color-mix(in srgb, var(--color-primary) 10%, transparent);
+  color: var(--color-primary);
 }
 
 /* 显示模式按钮 */

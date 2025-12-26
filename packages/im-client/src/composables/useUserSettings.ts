@@ -1,7 +1,7 @@
 import { ref, computed, watch } from 'vue'
 import { userApi } from '@im/shared/api'
 import { useUserStore } from '@im/shared/stores'
-import type { UserSettings, DisplayMode } from '@im/shared/types'
+import type { UserSettings, DisplayMode, ThemeMode } from '@im/shared/types'
 import { DEFAULT_USER_SETTINGS } from '@im/shared/types'
 
 // 全局设置状态
@@ -124,12 +124,64 @@ const applyTheme = (theme: string) => {
   root.style.setProperty('--tw-primary-600', color.primaryDark)
 }
 
-// 应用深色模式
-const applyDarkMode = (darkMode: boolean) => {
-  if (darkMode) {
+// 主题模式配置
+export const THEME_MODES = {
+  light: {
+    name: '浅色',
+    icon: '☀️',
+  },
+  dark: {
+    name: '深色',
+    icon: '🌙',
+  },
+  system: {
+    name: '跟随系统',
+    icon: '💻',
+  },
+} as const
+
+// 系统主题媒体查询
+let systemThemeMediaQuery: MediaQueryList | null = null
+let systemThemeListener: ((e: MediaQueryListEvent) => void) | null = null
+
+// 获取系统是否为深色模式
+const getSystemDarkMode = (): boolean => {
+  return window.matchMedia('(prefers-color-scheme: dark)').matches
+}
+
+// 应用深色模式到 DOM
+const setDarkClass = (isDark: boolean) => {
+  if (isDark) {
     document.documentElement.classList.add('dark')
   } else {
     document.documentElement.classList.remove('dark')
+  }
+}
+
+// 应用主题模式
+const applyThemeMode = (themeMode: ThemeMode) => {
+  // 清除之前的系统主题监听器
+  if (systemThemeMediaQuery && systemThemeListener) {
+    systemThemeMediaQuery.removeEventListener('change', systemThemeListener)
+    systemThemeListener = null
+  }
+
+  if (themeMode === 'system') {
+    // 跟随系统：先应用当前系统主题，然后监听变化
+    setDarkClass(getSystemDarkMode())
+
+    // 添加系统主题变化监听
+    systemThemeMediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
+    systemThemeListener = (e: MediaQueryListEvent) => {
+      // 只有当前模式是 system 时才响应
+      if (settings.value.themeMode === 'system') {
+        setDarkClass(e.matches)
+      }
+    }
+    systemThemeMediaQuery.addEventListener('change', systemThemeListener)
+  } else {
+    // 手动模式：直接设置
+    setDarkClass(themeMode === 'dark')
   }
 }
 
@@ -145,7 +197,7 @@ const applyDisplayMode = (displayMode: DisplayMode) => {
 // 应用所有设置
 const applySettings = (s: UserSettings) => {
   applyTheme(s.theme)
-  applyDarkMode(s.darkMode)
+  applyThemeMode(s.themeMode)
   applyDisplayMode(s.displayMode)
 }
 
@@ -175,12 +227,17 @@ const saveToServer = async () => {
 export function useUserSettings() {
   const userStore = useUserStore()
 
-  // 迁移旧的 compactMode 到新的 displayMode
+  // 迁移旧设置到新格式
   const migrateSettings = (parsed: any): Partial<UserSettings> => {
-    // 如果存在旧的 compactMode 字段，迁移到 displayMode
+    // 迁移旧的 compactMode 到 displayMode
     if ('compactMode' in parsed && !('displayMode' in parsed)) {
       parsed.displayMode = parsed.compactMode ? 'compact' : 'normal'
       delete parsed.compactMode
+    }
+    // 迁移旧的 darkMode (boolean) 到 themeMode
+    if ('darkMode' in parsed && !('themeMode' in parsed)) {
+      parsed.themeMode = parsed.darkMode ? 'dark' : 'light'
+      delete parsed.darkMode
     }
     return parsed
   }
@@ -222,8 +279,8 @@ export function useUserSettings() {
     // 立即应用UI变化
     if (key === 'theme') {
       applyTheme(value as string)
-    } else if (key === 'darkMode') {
-      applyDarkMode(value as boolean)
+    } else if (key === 'themeMode') {
+      applyThemeMode(value as ThemeMode)
     } else if (key === 'displayMode') {
       applyDisplayMode(value as DisplayMode)
     }
@@ -248,10 +305,18 @@ export function useUserSettings() {
 
   // 计算属性
   const theme = computed(() => settings.value.theme)
-  const darkMode = computed(() => settings.value.darkMode)
+  const themeMode = computed(() => settings.value.themeMode)
   const displayMode = computed(() => settings.value.displayMode)
   const notification = computed(() => settings.value.notification)
   const sound = computed(() => settings.value.sound)
+
+  // 当前是否为深色模式（考虑跟随系统的情况）
+  const isDarkMode = computed(() => {
+    if (settings.value.themeMode === 'system') {
+      return getSystemDarkMode()
+    }
+    return settings.value.themeMode === 'dark'
+  })
 
   // 便捷判断方法
   const isCompact = computed(() => settings.value.displayMode === 'compact' || settings.value.displayMode === 'minimal')
@@ -262,7 +327,8 @@ export function useUserSettings() {
     isLoaded,
     isSaving,
     theme,
-    darkMode,
+    themeMode,
+    isDarkMode,
     displayMode,
     isCompact,
     isMinimal,
@@ -274,5 +340,6 @@ export function useUserSettings() {
     resetSettings,
     PRESET_COLORS,
     DISPLAY_MODES,
+    THEME_MODES,
   }
 }
