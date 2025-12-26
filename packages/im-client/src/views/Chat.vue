@@ -292,8 +292,72 @@
             </button>
           </div>
 
-          <!-- 消息列表 - 消息数量超过100时禁用动画以提升性能 -->
-          <component :is="messages.length < 100 ? 'TransitionGroup' : 'div'" name="message" tag="div" class="space-y-4">
+          <!-- 虚拟滚动模式：消息数量超过200时启用 -->
+          <DynamicScroller
+            v-if="messages.length >= 200"
+            :items="messagesWithDividers"
+            :min-item-size="60"
+            key-field="id"
+            class="message-virtual-scroller"
+          >
+            <template #default="{ item, index, active }">
+              <DynamicScrollerItem
+                :item="item"
+                :active="active"
+                :size-dependencies="[item.content, item.type]"
+                :data-index="index"
+              >
+                <!-- 时间分割线 -->
+                <div v-if="item._isDivider" class="flex items-center justify-center my-4">
+                  <span class="text-xs text-text-muted bg-chat dark:bg-chat-dark px-3 py-1 rounded-full">
+                    {{ item._dividerText }}
+                  </span>
+                </div>
+                <!-- 消息项 -->
+                <div
+                  v-else
+                  class="flex gap-3 mb-4"
+                  :class="{
+                    'flex-row-reverse': item.senderId === userStore.user?.id,
+                    'message-highlight': String(highlightedMessageId) === String(item.id)
+                  }"
+                  :data-message-id="item.id"
+                >
+                  <div class="shrink-0">
+                    <Avatar
+                      :src="item.senderId === userStore.user?.id ? userStore.user?.avatar : item.senderAvatar"
+                      :name="item.senderId === userStore.user?.id ? userStore.user?.nickname : item.senderName"
+                      size="md"
+                    />
+                  </div>
+                  <div class="max-w-[65%]">
+                    <div
+                      v-if="item.senderId !== userStore.user?.id && currentConversation?.type === 'GROUP'"
+                      class="text-xs text-text-muted mb-1"
+                    >
+                      {{ item.senderName }}
+                    </div>
+                    <div
+                      class="message-bubble group"
+                      :class="item.senderId === userStore.user?.id ? 'message-bubble-self' : 'message-bubble-other'"
+                      @contextmenu.prevent="showMessageMenu($event, item)"
+                    >
+                      <MessageContent :message="item" :key="item.id + '-' + item.type" />
+                    </div>
+                    <div
+                      v-if="item.senderId === userStore.user?.id && item.status === 'FAILED'"
+                      class="message-status mt-1 justify-end"
+                    >
+                      <span class="text-xs text-danger">发送失败</span>
+                    </div>
+                  </div>
+                </div>
+              </DynamicScrollerItem>
+            </template>
+          </DynamicScroller>
+
+          <!-- 普通渲染模式：消息数量较少时 -->
+          <component v-else :is="messages.length < 100 ? 'TransitionGroup' : 'div'" name="message" tag="div" class="space-y-4">
             <template v-for="(message, index) in messages" :key="message._renderKey || message.id">
               <!-- 时间分割线 -->
               <div
@@ -1448,6 +1512,28 @@ const currentConversation = computed(() => conversationStore.currentConversation
 const messages = computed(() => {
   if (!currentConversation.value) return []
   return messageStore.getMessages(currentConversation.value.id)
+})
+
+// 虚拟滚动模式下的消息列表（包含时间分割线）
+const messagesWithDividers = computed(() => {
+  const result: any[] = []
+  let lastDate = ''
+
+  for (const message of messages.value) {
+    const messageDate = dayjs(message.sendTime).format('YYYY-MM-DD')
+    if (messageDate !== lastDate) {
+      // 插入时间分割线
+      result.push({
+        id: `divider-${messageDate}`,
+        _isDivider: true,
+        _dividerText: formatMessageTime(message.sendTime)
+      })
+      lastDate = messageDate
+    }
+    result.push(message)
+  }
+
+  return result
 })
 
 // 搜索结果列表（用于下拉框显示）
@@ -3310,6 +3396,16 @@ onUnmounted(() => {
   background-color: rgba(59, 130, 246, 0.1);
   padding: 0 2px;
   border-radius: 2px;
+}
+
+/* 虚拟滚动容器样式 */
+.message-virtual-scroller {
+  height: 100%;
+  overflow-y: auto;
+}
+
+.message-virtual-scroller :deep(.vue-recycle-scroller__item-wrapper) {
+  box-sizing: border-box;
 }
 
 </style>
