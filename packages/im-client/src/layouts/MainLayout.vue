@@ -184,6 +184,16 @@ const handleGlobalMessage = (wsMessage: WSMessage) => {
     updateUserOnlineStatus(userId, false)
     return
   }
+
+  // 处理群组事件
+  if (wsMessage.type === 'GROUP_EVENT') {
+    const eventData = wsMessage.data as { eventType: string }
+    if (eventData.eventType === 'GROUP_CREATED' || eventData.eventType === 'MEMBER_ADDED') {
+      // 管理后台创建群组或添加成员 - 刷新会话列表
+      conversationStore.fetchConversations()
+    }
+    return
+  }
 }
 
 // 转换消息格式用于本地存储

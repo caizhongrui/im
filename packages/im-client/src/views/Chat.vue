@@ -3759,6 +3759,12 @@ const handleGroupEvent = (wsMessage: WSMessage) => {
         router.push('/chat')
       }
       break
+
+    case 'GROUP_CREATED':
+    case 'MEMBER_ADDED':
+      // 管理后台创建群组或添加成员 - 刷新会话列表
+      conversationStore.fetchConversations()
+      break
   }
 }
 

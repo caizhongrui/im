@@ -18,6 +18,7 @@ import com.im.core.mapper.ConversationMapper;
 import com.im.core.mapper.ConversationMemberMapper;
 import com.im.core.mapper.GroupMapper;
 import com.im.core.mapper.UserMapper;
+import com.im.core.service.MessagePushService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -42,6 +43,7 @@ public class AdminGroupServiceImpl implements AdminGroupService {
     private final ConversationMemberMapper conversationMemberMapper;
     private final GroupMapper groupMapper;
     private final UserMapper userMapper;
+    private final MessagePushService messagePushService;
 
     private static final String TYPE_GROUP = Conversation.TYPE_GROUP; // 群聊类型
 
@@ -231,6 +233,15 @@ public class AdminGroupServiceImpl implements AdminGroupService {
         conversationMemberMapper.insert(member);
 
         log.info("添加群成员: groupId={}, userId={}", groupId, userId);
+
+        // 推送群组加入事件给新成员
+        java.util.Map<String, Object> eventData = new java.util.HashMap<>();
+        eventData.put("conversationId", groupId);
+        eventData.put("name", conversation.getName());
+        eventData.put("avatar", conversation.getAvatar());
+        eventData.put("ownerId", conversation.getOwnerId());
+
+        messagePushService.pushGroupEvent("MEMBER_ADDED", groupId, eventData, List.of(userId));
     }
 
     @Override
@@ -290,6 +301,24 @@ public class AdminGroupServiceImpl implements AdminGroupService {
         }
 
         log.info("创建群组: groupId={}, name={}, ownerId={}", group.getId(), name, ownerId);
+
+        // 推送群组创建事件给所有成员
+        List<Long> allMemberIds = new java.util.ArrayList<>();
+        allMemberIds.add(ownerId);
+        if (memberIds != null) {
+            allMemberIds.addAll(memberIds);
+        }
+
+        java.util.Map<String, Object> eventData = new java.util.HashMap<>();
+        eventData.put("conversationId", conversation.getId());
+        eventData.put("name", name);
+        eventData.put("avatar", conversation.getAvatar());
+        eventData.put("ownerId", ownerId);
+        eventData.put("ownerName", owner.getNickname());
+        eventData.put("memberCount", allMemberIds.size());
+        eventData.put("createdAt", now.toString());
+
+        messagePushService.pushGroupEvent("GROUP_CREATED", conversation.getId(), eventData, allMemberIds);
 
         return AdminGroupResponse.builder()
                 .id(conversation.getId())
