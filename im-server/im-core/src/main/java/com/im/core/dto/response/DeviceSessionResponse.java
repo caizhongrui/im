@@ -1,6 +1,6 @@
 package com.im.core.dto.response;
 
-import com.im.core.entity.DeviceSession;
+import com.im.domain.entity.DeviceSession;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

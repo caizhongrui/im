@@ -2,8 +2,8 @@ package com.im.core.security;
 
 import com.im.common.exception.BusinessException;
 import com.im.common.result.ResultCode;
-import com.im.core.entity.User;
-import com.im.core.mapper.UserMapper;
+import com.im.domain.entity.User;
+import com.im.domain.mapper.UserMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Primary;
 import org.springframework.security.core.userdetails.UserDetails;

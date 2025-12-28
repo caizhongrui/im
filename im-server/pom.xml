@@ -21,6 +21,7 @@
     <modules>
         <module>im-common</module>
         <module>im-websocket</module>
+        <module>im-domain</module>
         <module>im-core</module>
         <module>im-openapi</module>
         <module>im-admin</module>
@@ -49,6 +50,11 @@
             <dependency>
                 <groupId>com.im</groupId>
                 <artifactId>im-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.im</groupId>
+                <artifactId>im-domain</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

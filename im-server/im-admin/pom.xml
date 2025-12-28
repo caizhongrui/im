@@ -18,6 +18,10 @@
         <!-- 内部模块 -->
         <dependency>
             <groupId>com.im</groupId>
+            <artifactId>im-domain</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.im</groupId>
             <artifactId>im-core</artifactId>
         </dependency>
         <dependency>

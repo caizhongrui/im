@@ -1,6 +1,6 @@
 package com.im.core.dto.response;
 
-import com.im.core.entity.GroupAnnouncement;
+import com.im.domain.entity.GroupAnnouncement;
 import lombok.Builder;
 import lombok.Data;
 

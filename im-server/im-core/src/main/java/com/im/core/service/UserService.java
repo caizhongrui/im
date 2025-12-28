@@ -7,7 +7,7 @@ import com.im.core.dto.request.RegisterRequest;
 import com.im.core.dto.request.UpdateUserRequest;
 import com.im.core.dto.response.LoginResponse;
 import com.im.core.dto.response.UserResponse;
-import com.im.core.entity.User;
+import com.im.domain.entity.User;
 
 /**
  * 用户服务接口
