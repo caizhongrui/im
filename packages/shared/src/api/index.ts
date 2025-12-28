@@ -1,4 +1,4 @@
-import axios, { type AxiosInstance, type AxiosRequestConfig, type AxiosResponse } from 'axios'
+import axios, { type AxiosInstance, type AxiosRequestConfig, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios'
 import type { ApiResponse } from '../types'
 
 /**
@@ -15,6 +15,59 @@ const transformBigIntToString = (data: string): string => {
     }
     return match
   })
+}
+
+// Token 刷新状态
+let isRefreshing = false
+let refreshSubscribers: Array<(token: string) => void> = []
+
+// 订阅 token 刷新
+const subscribeTokenRefresh = (callback: (token: string) => void) => {
+  refreshSubscribers.push(callback)
+}
+
+// 通知所有订阅者
+const onTokenRefreshed = (token: string) => {
+  refreshSubscribers.forEach(callback => callback(token))
+  refreshSubscribers = []
+}
+
+// 刷新 token
+const refreshAccessToken = async (baseURL: string): Promise<string | null> => {
+  const refreshToken = localStorage.getItem('refresh_token')
+  if (!refreshToken) {
+    return null
+  }
+
+  try {
+    const response = await axios.post<ApiResponse<{ accessToken: string; refreshToken: string }>>(
+      `${baseURL}/auth/refresh`,
+      { refreshToken }
+    )
+
+    if (response.data.code === 200 && response.data.data) {
+      const { accessToken, refreshToken: newRefreshToken } = response.data.data
+      localStorage.setItem('access_token', accessToken)
+      if (newRefreshToken) {
+        localStorage.setItem('refresh_token', newRefreshToken)
+      }
+      return accessToken
+    }
+  } catch (error) {
+    console.error('Token 刷新失败:', error)
+  }
+
+  return null
+}
+
+// 跳转到登录页
+const redirectToLogin = () => {
+  localStorage.removeItem('access_token')
+  localStorage.removeItem('refresh_token')
+  // 避免重复跳转
+  if (!window.location.pathname.includes('/login')) {
+    window.location.href = '/login'
+  }
 }
 
 // 创建 axios 实例
@@ -59,22 +112,53 @@ const createApiClient = (baseURL: string): AxiosInstance => {
       if (data.code === 200) {
         return response
       }
-      // 处理业务错误
+      // 处理业务错误 401
       if (data.code === 401) {
-        // Token 过期，跳转登录
-        localStorage.removeItem('access_token')
-        window.location.href = '/login'
+        redirectToLogin()
       }
       return Promise.reject(new Error(data.message || '请求失败'))
     },
-    (error) => {
-      // 处理网络错误
+    async (error) => {
+      const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean }
+
+      // 处理 401 错误 - 尝试刷新 token
+      if (error.response?.status === 401 && !originalRequest._retry) {
+        // 如果已经在刷新中，等待刷新完成
+        if (isRefreshing) {
+          return new Promise((resolve) => {
+            subscribeTokenRefresh((token: string) => {
+              originalRequest.headers.Authorization = `Bearer ${token}`
+              resolve(instance(originalRequest))
+            })
+          })
+        }
+
+        originalRequest._retry = true
+        isRefreshing = true
+
+        try {
+          const newToken = await refreshAccessToken(baseURL)
+
+          if (newToken) {
+            // 刷新成功，通知所有等待的请求
+            onTokenRefreshed(newToken)
+            originalRequest.headers.Authorization = `Bearer ${newToken}`
+            return instance(originalRequest)
+          } else {
+            // 刷新失败，跳转登录
+            redirectToLogin()
+          }
+        } catch (refreshError) {
+          redirectToLogin()
+          return Promise.reject(refreshError)
+        } finally {
+          isRefreshing = false
+        }
+      }
+
+      // 处理其他网络错误
       if (error.response) {
         switch (error.response.status) {
-          case 401:
-            localStorage.removeItem('access_token')
-            window.location.href = '/login'
-            break
           case 403:
             console.error('没有权限访问')
             break

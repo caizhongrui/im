@@ -28,6 +28,8 @@ public enum ResultCode {
     USER_DISABLED(5002, "用户已禁用"),
     USERNAME_EXISTS(5003, "用户名已存在"),
     PASSWORD_ERROR(5004, "密码错误"),
+    EMAIL_EXISTS(5005, "邮箱已存在"),
+    PHONE_EXISTS(5006, "手机号已存在"),
 
     CONVERSATION_NOT_FOUND(5101, "会话不存在"),
     NOT_CONVERSATION_MEMBER(5102, "非会话成员"),

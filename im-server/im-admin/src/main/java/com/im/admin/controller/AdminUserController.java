@@ -1,6 +1,8 @@
 package com.im.admin.controller;
 
+import com.im.admin.dto.request.CreateUserRequest;
 import com.im.admin.dto.request.UserQueryRequest;
+import jakarta.validation.Valid;
 import com.im.admin.dto.response.AdminUserResponse;
 import com.im.admin.dto.response.PageResponse;
 import com.im.admin.service.AdminUserService;
@@ -25,6 +27,12 @@ import java.util.Map;
 public class AdminUserController {
 
     private final AdminUserService adminUserService;
+
+    @Operation(summary = "创建用户")
+    @PostMapping
+    public Result<AdminUserResponse> createUser(@Valid @RequestBody CreateUserRequest request) {
+        return Result.success(adminUserService.createUser(request));
+    }
 
     @Operation(summary = "分页查询用户")
     @GetMapping

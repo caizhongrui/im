@@ -1,5 +1,6 @@
 package com.im.admin.service;
 
+import com.im.admin.dto.request.CreateUserRequest;
 import com.im.admin.dto.request.UserQueryRequest;
 import com.im.admin.dto.response.AdminUserResponse;
 import com.im.admin.dto.response.PageResponse;
@@ -8,6 +9,11 @@ import com.im.admin.dto.response.PageResponse;
  * 管理后台用户服务接口
  */
 public interface AdminUserService {
+
+    /**
+     * 创建用户
+     */
+    AdminUserResponse createUser(CreateUserRequest request);
 
     /**
      * 分页查询用户

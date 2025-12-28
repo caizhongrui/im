@@ -77,6 +77,30 @@ public class AdminGroupController {
         return Result.success();
     }
 
+    @Operation(summary = "添加群成员")
+    @PostMapping("/{groupId}/members")
+    public Result<Void> addMember(
+            @Parameter(description = "群组ID") @PathVariable Long groupId,
+            @RequestBody Map<String, Long> body) {
+        Long userId = body.get("userId");
+        adminGroupService.addMember(groupId, userId);
+        return Result.success();
+    }
+
+    @Operation(summary = "创建群组")
+    @PostMapping
+    public Result<AdminGroupResponse> createGroup(@RequestBody Map<String, Object> body) {
+        String name = (String) body.get("name");
+        Long ownerId = Long.valueOf(body.get("ownerId").toString());
+        @SuppressWarnings("unchecked")
+        List<Long> memberIds = body.get("memberIds") != null
+                ? ((List<Number>) body.get("memberIds")).stream()
+                        .map(Number::longValue)
+                        .collect(java.util.stream.Collectors.toList())
+                : null;
+        return Result.success(adminGroupService.createGroup(name, ownerId, memberIds));
+    }
+
     @Operation(summary = "获取群组统计")
     @GetMapping("/stats")
     public Result<Map<String, Long>> getGroupStats() {

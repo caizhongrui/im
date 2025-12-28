@@ -68,8 +68,11 @@ const handleLogin = async () => {
 
     loading.value = true
     try {
-      const result = await post<{ accessToken: string }>('/auth/login', form)
-      localStorage.setItem('admin_token', result.accessToken)
+      const result = await post<{ accessToken: string; refreshToken: string }>('/admin/auth/login', form)
+      localStorage.setItem('access_token', result.accessToken)
+      if (result.refreshToken) {
+        localStorage.setItem('refresh_token', result.refreshToken)
+      }
       ElMessage.success('登录成功')
       router.push('/')
     } catch (error: any) {

@@ -37,6 +37,10 @@ public class MessageResponse {
     private Integer readCount;
     private Boolean isRead;
 
+    // 接收方信息（管理后台使用）
+    private String receiverName;
+    private String conversationType;
+
     /**
      * 从 ES 文档转换（不含回复消息）
      */

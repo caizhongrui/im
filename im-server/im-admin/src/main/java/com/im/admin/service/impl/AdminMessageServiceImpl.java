@@ -6,17 +6,28 @@ import com.im.admin.service.AdminMessageService;
 import com.im.common.exception.BusinessException;
 import com.im.common.result.ResultCode;
 import com.im.core.dto.response.MessageResponse;
+import com.im.core.entity.Conversation;
+import com.im.core.entity.ConversationMember;
+import com.im.core.entity.Group;
+import com.im.core.entity.User;
+import com.im.core.mapper.ConversationMapper;
+import com.im.core.mapper.ConversationMemberMapper;
+import com.im.core.mapper.GroupMapper;
+import com.im.core.mapper.UserMapper;
 import com.im.core.search.MessageDocument;
 import com.im.core.service.SearchService;
 import com.im.core.service.SearchService.AdminMessageQueryResult;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -28,6 +39,10 @@ import java.util.stream.Collectors;
 public class AdminMessageServiceImpl implements AdminMessageService {
 
     private final SearchService searchService;
+    private final ConversationMapper conversationMapper;
+    private final ConversationMemberMapper conversationMemberMapper;
+    private final GroupMapper groupMapper;
+    private final UserMapper userMapper;
 
     @Override
     public PageResponse<MessageResponse> queryMessages(MessageQueryRequest request) {
@@ -51,9 +66,81 @@ public class AdminMessageServiceImpl implements AdminMessageService {
                 request.getSize()
         );
 
-        // 转换为响应
+        // 收集所有会话ID
+        Set<Long> conversationIds = result.getMessages().stream()
+                .map(MessageDocument::getConversationId)
+                .collect(Collectors.toSet());
+
+        // 批量查询会话信息
+        Map<Long, Conversation> conversationMap = new HashMap<>();
+        if (!conversationIds.isEmpty()) {
+            List<Conversation> conversations = conversationMapper.selectBatchIds(conversationIds);
+            conversationMap = conversations.stream()
+                    .collect(Collectors.toMap(Conversation::getId, c -> c));
+        }
+
+        // 分离群聊和私聊会话
+        Long senderId = request.getSenderId();
+        Set<Long> privateConversationIds = new HashSet<>();
+        Set<Long> groupConversationIds = new HashSet<>();
+
+        for (Map.Entry<Long, Conversation> entry : conversationMap.entrySet()) {
+            if (Conversation.TYPE_PRIVATE.equals(entry.getValue().getType())) {
+                privateConversationIds.add(entry.getKey());
+            } else if (Conversation.TYPE_GROUP.equals(entry.getValue().getType())
+                    || Conversation.TYPE_PROJECT.equals(entry.getValue().getType())) {
+                groupConversationIds.add(entry.getKey());
+            }
+        }
+
+        // 批量查询群聊的群名称
+        Map<Long, String> groupNameMap = new HashMap<>();
+        if (!groupConversationIds.isEmpty()) {
+            LambdaQueryWrapper<Group> groupWrapper = new LambdaQueryWrapper<>();
+            groupWrapper.in(Group::getConversationId, groupConversationIds);
+            List<Group> groups = groupMapper.selectList(groupWrapper);
+            groupNameMap = groups.stream()
+                    .collect(Collectors.toMap(Group::getConversationId, Group::getName));
+        }
+
+        // 批量查询私聊会话的接收者
+        Map<Long, String> receiverNameMap = new HashMap<>();
+        if (!privateConversationIds.isEmpty() && senderId != null) {
+            // 批量查询会话成员（排除发送者）
+            LambdaQueryWrapper<ConversationMember> memberWrapper = new LambdaQueryWrapper<>();
+            memberWrapper.in(ConversationMember::getConversationId, privateConversationIds)
+                         .ne(ConversationMember::getUserId, senderId);
+            List<ConversationMember> members = conversationMemberMapper.selectList(memberWrapper);
+
+            // 收集所有接收者用户ID
+            Set<Long> receiverUserIds = members.stream()
+                    .map(ConversationMember::getUserId)
+                    .collect(Collectors.toSet());
+
+            // 批量查询用户信息
+            Map<Long, User> userMap = new HashMap<>();
+            if (!receiverUserIds.isEmpty()) {
+                List<User> users = userMapper.selectBatchIds(receiverUserIds);
+                userMap = users.stream()
+                        .collect(Collectors.toMap(User::getId, u -> u));
+            }
+
+            // 构建会话ID -> 接收者名称映射
+            for (ConversationMember member : members) {
+                User user = userMap.get(member.getUserId());
+                if (user != null) {
+                    String name = user.getNickname() != null ? user.getNickname() : user.getUsername();
+                    receiverNameMap.put(member.getConversationId(), name);
+                }
+            }
+        }
+
+        // 转换为响应（带接收者信息）
+        Map<Long, Conversation> finalConversationMap = conversationMap;
+        Map<Long, String> finalReceiverNameMap = receiverNameMap;
+        Map<Long, String> finalGroupNameMap = groupNameMap;
         List<MessageResponse> list = result.getMessages().stream()
-                .map(this::toMessageResponse)
+                .map(msg -> toMessageResponseWithReceiverOptimized(msg, finalConversationMap, finalReceiverNameMap, finalGroupNameMap))
                 .collect(Collectors.toList());
 
         return PageResponse.of(list, result.getTotal(), request.getPage(), request.getSize());
@@ -126,5 +213,32 @@ public class AdminMessageServiceImpl implements AdminMessageService {
                         ? java.time.LocalDateTime.parse(message.getSendTime(), DateTimeFormatter.ISO_LOCAL_DATE_TIME)
                         : null)
                 .build();
+    }
+
+    /**
+     * 转换为消息响应（包含接收者信息，优化版 - 使用预查询的映射）
+     */
+    private MessageResponse toMessageResponseWithReceiverOptimized(MessageDocument message,
+                                                                    Map<Long, Conversation> conversationMap,
+                                                                    Map<Long, String> receiverNameMap,
+                                                                    Map<Long, String> groupNameMap) {
+        MessageResponse response = toMessageResponse(message);
+
+        Conversation conversation = conversationMap.get(message.getConversationId());
+        if (conversation != null) {
+            response.setConversationType(conversation.getType());
+
+            if (Conversation.TYPE_GROUP.equals(conversation.getType())
+                    || Conversation.TYPE_PROJECT.equals(conversation.getType())) {
+                // 群聊：从 Group 表获取群名称
+                String groupName = groupNameMap.get(message.getConversationId());
+                response.setReceiverName(groupName != null ? groupName : conversation.getName());
+            } else {
+                // 私聊：从预查询的映射中获取接收者名称
+                response.setReceiverName(receiverNameMap.get(message.getConversationId()));
+            }
+        }
+
+        return response;
     }
 }

@@ -3,6 +3,7 @@ package com.im.admin.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.im.admin.dto.request.CreateUserRequest;
 import com.im.admin.dto.request.UserQueryRequest;
 import com.im.admin.dto.response.AdminUserResponse;
 import com.im.admin.dto.response.PageResponse;
@@ -37,6 +38,54 @@ public class AdminUserServiceImpl implements AdminUserService {
     private final PasswordEncoder passwordEncoder;
 
     @Override
+    @Transactional
+    public AdminUserResponse createUser(CreateUserRequest request) {
+        // 检查用户名是否已存在
+        LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(User::getUsername, request.getUsername());
+        if (userMapper.selectCount(wrapper) > 0) {
+            throw new BusinessException(ResultCode.USERNAME_EXISTS);
+        }
+
+        // 检查邮箱是否已存在
+        String email = StringUtils.hasText(request.getEmail()) ? request.getEmail().trim() : null;
+        if (email != null) {
+            LambdaQueryWrapper<User> emailWrapper = new LambdaQueryWrapper<>();
+            emailWrapper.eq(User::getEmail, email);
+            if (userMapper.selectCount(emailWrapper) > 0) {
+                throw new BusinessException(ResultCode.EMAIL_EXISTS);
+            }
+        }
+
+        // 检查手机号是否已存在
+        String phone = StringUtils.hasText(request.getPhone()) ? request.getPhone().trim() : null;
+        if (phone != null) {
+            LambdaQueryWrapper<User> phoneWrapper = new LambdaQueryWrapper<>();
+            phoneWrapper.eq(User::getPhone, phone);
+            if (userMapper.selectCount(phoneWrapper) > 0) {
+                throw new BusinessException(ResultCode.PHONE_EXISTS);
+            }
+        }
+
+        // 创建用户
+        User user = new User();
+        user.setUsername(request.getUsername());
+        user.setPassword(passwordEncoder.encode(request.getPassword()));
+        user.setNickname(StringUtils.hasText(request.getNickname()) ? request.getNickname() : request.getUsername());
+        user.setEmail(email);  // null 不会触发唯一约束
+        user.setPhone(phone);  // null 不会触发唯一约束
+        user.setStatus(User.STATUS_ACTIVE);
+        user.setCreatedAt(LocalDateTime.now());
+        user.setUpdatedAt(LocalDateTime.now());
+
+        userMapper.insert(user);
+
+        log.info("创建用户: userId={}, username={}", user.getId(), user.getUsername());
+
+        return toAdminUserResponse(user);
+    }
+
+    @Override
     public PageResponse<AdminUserResponse> queryUsers(UserQueryRequest request) {
         LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
 
@@ -52,7 +101,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         }
 
         // 状态过滤
-        if (request.getStatus() != null) {
+        if (StringUtils.hasText(request.getStatus())) {
             wrapper.eq(User::getStatus, request.getStatus());
         }
 

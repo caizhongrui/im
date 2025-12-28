@@ -43,6 +43,16 @@ public interface AdminGroupService {
     void removeMember(Long groupId, Long memberId);
 
     /**
+     * 添加群成员
+     */
+    void addMember(Long groupId, Long userId);
+
+    /**
+     * 创建群组
+     */
+    AdminGroupResponse createGroup(String name, Long ownerId, List<Long> memberIds);
+
+    /**
      * 获取群组总数
      */
     long countGroups();

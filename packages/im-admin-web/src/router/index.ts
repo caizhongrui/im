@@ -43,6 +43,24 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '接入方管理' },
       },
       {
+        path: 'api-logs',
+        name: 'ApiLogs',
+        component: () => import('@/views/ApiLogs.vue'),
+        meta: { title: 'API 调用日志' },
+      },
+      {
+        path: 'webhooks',
+        name: 'Webhooks',
+        component: () => import('@/views/Webhooks.vue'),
+        meta: { title: 'Webhook 管理' },
+      },
+      {
+        path: 'tokens',
+        name: 'Tokens',
+        component: () => import('@/views/Tokens.vue'),
+        meta: { title: '授权管理' },
+      },
+      {
         path: 'config',
         name: 'Config',
         component: () => import('@/views/Config.vue'),
@@ -53,6 +71,24 @@ const routes: RouteRecordRaw[] = [
         name: 'SensitiveWords',
         component: () => import('@/views/SensitiveWords.vue'),
         meta: { title: '敏感词管理' },
+      },
+      {
+        path: 'files',
+        name: 'Files',
+        component: () => import('@/views/Files.vue'),
+        meta: { title: '文件管理' },
+      },
+      {
+        path: 'audit-logs',
+        name: 'AuditLogs',
+        component: () => import('@/views/AuditLogs.vue'),
+        meta: { title: '操作日志' },
+      },
+      {
+        path: 'admins',
+        name: 'Admins',
+        component: () => import('@/views/Admins.vue'),
+        meta: { title: '管理员管理' },
       },
     ],
   },
@@ -65,7 +101,7 @@ const router = createRouter({
 
 // 路由守卫
 router.beforeEach((to, from, next) => {
-  const token = localStorage.getItem('admin_token')
+  const token = localStorage.getItem('access_token')
 
   if (to.meta.auth && !token) {
     next('/login')

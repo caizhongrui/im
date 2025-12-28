@@ -41,9 +41,10 @@ body {
 }
 
 .admin-sidebar {
-  width: 220px;
-  background: #304156;
+  width: 240px;
+  background: linear-gradient(180deg, #1e3a5f 0%, #2d5a87 100%);
   flex-shrink: 0;
+  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.1);
 }
 
 .admin-main {
@@ -51,80 +52,117 @@ body {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  background: #f0f2f5;
 }
 
 .admin-header {
-  height: 60px;
+  height: 56px;
   background: #fff;
-  border-bottom: 1px solid #e6e6e6;
+  border-bottom: 1px solid #e8e8e8;
   display: flex;
   align-items: center;
-  padding: 0 20px;
+  padding: 0 24px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
 }
 
 .admin-content {
   flex: 1;
-  padding: 20px;
+  padding: 24px;
   overflow-y: auto;
-  background: #f5f7fa;
+  background: #f0f2f5;
+}
+
+/* 页面容器 */
+.page {
+  animation: fadeIn 0.2s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 /* 页面标题 */
 .page-header {
-  margin-bottom: 20px;
+  margin-bottom: 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }
 
 .page-title {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 600;
-  color: #303133;
+  color: #1f2937;
+  letter-spacing: -0.5px;
+}
+
+.page-actions {
+  display: flex;
+  gap: 12px;
 }
 
 /* 卡片 */
 .card {
   background: #fff;
-  border-radius: 4px;
-  padding: 20px;
-  margin-bottom: 20px;
+  border-radius: 8px;
+  padding: 24px;
+  margin-bottom: 24px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  border: 1px solid #e8e8e8;
 }
 
 /* 统计卡片 */
 .stat-card {
   background: #fff;
-  border-radius: 8px;
-  padding: 20px;
+  border-radius: 12px;
+  padding: 24px;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  border: 1px solid #f0f0f0;
+  transition: all 0.3s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
 .stat-icon {
-  width: 60px;
-  height: 60px;
-  border-radius: 8px;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-right: 16px;
+  margin-bottom: 16px;
+  font-size: 24px;
 }
 
 .stat-icon.blue {
-  background: #ecf5ff;
-  color: #409eff;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: #fff;
 }
 
 .stat-icon.green {
-  background: #f0f9eb;
-  color: #67c23a;
+  background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+  color: #fff;
 }
 
 .stat-icon.orange {
-  background: #fdf6ec;
-  color: #e6a23c;
+  background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+  color: #fff;
 }
 
 .stat-icon.red {
-  background: #fef0f0;
-  color: #f56c6c;
+  background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+  color: #fff;
+}
+
+.stat-icon.purple {
+  background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%);
+  color: #fff;
 }
 
 .stat-content {
@@ -132,16 +170,16 @@ body {
 }
 
 .stat-value {
-  font-size: 28px;
-  font-weight: 600;
-  color: #303133;
+  font-size: 32px;
+  font-weight: 700;
+  color: #1f2937;
   line-height: 1.2;
+  margin-bottom: 4px;
 }
 
 .stat-label {
   font-size: 14px;
-  color: #909399;
-  margin-top: 4px;
+  color: #6b7280;
 }
 
 /* 表格操作区 */
@@ -149,15 +187,65 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 16px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .table-toolbar-left {
   display: flex;
   gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
 }
 
 .table-toolbar-right {
   display: flex;
   gap: 12px;
+}
+
+/* 分页 */
+.pagination {
+  margin-top: 24px;
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 16px;
+  border-top: 1px solid #f0f0f0;
+}
+
+/* Element Plus 覆盖 */
+.el-table {
+  --el-table-border-color: #f0f0f0;
+}
+
+.el-table th.el-table__cell {
+  background: #fafafa !important;
+  font-weight: 600;
+  color: #374151;
+}
+
+.el-menu {
+  border-right: none !important;
+}
+
+.el-dialog__header {
+  border-bottom: 1px solid #f0f0f0;
+  padding-bottom: 16px;
+}
+
+.el-dialog__footer {
+  border-top: 1px solid #f0f0f0;
+  padding-top: 16px;
+}
+
+/* 空状态 */
+.empty-state {
+  text-align: center;
+  padding: 60px 20px;
+  color: #9ca3af;
+}
+
+.empty-state .el-icon {
+  font-size: 48px;
+  margin-bottom: 16px;
 }

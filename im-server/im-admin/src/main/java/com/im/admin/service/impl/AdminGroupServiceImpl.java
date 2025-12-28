@@ -12,9 +12,11 @@ import com.im.common.result.ResultCode;
 import com.im.core.dto.response.GroupMemberResponse;
 import com.im.core.entity.Conversation;
 import com.im.core.entity.ConversationMember;
+import com.im.core.entity.Group;
 import com.im.core.entity.User;
 import com.im.core.mapper.ConversationMapper;
 import com.im.core.mapper.ConversationMemberMapper;
+import com.im.core.mapper.GroupMapper;
 import com.im.core.mapper.UserMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,6 +40,7 @@ public class AdminGroupServiceImpl implements AdminGroupService {
 
     private final ConversationMapper conversationMapper;
     private final ConversationMemberMapper conversationMemberMapper;
+    private final GroupMapper groupMapper;
     private final UserMapper userMapper;
 
     private static final String TYPE_GROUP = Conversation.TYPE_GROUP; // 群聊类型
@@ -195,6 +198,108 @@ public class AdminGroupServiceImpl implements AdminGroupService {
         conversationMemberMapper.delete(wrapper);
 
         log.info("移除群成员: groupId={}, memberId={}", groupId, memberId);
+    }
+
+    @Override
+    @Transactional
+    public void addMember(Long groupId, Long userId) {
+        Conversation conversation = conversationMapper.selectById(groupId);
+        if (conversation == null || !TYPE_GROUP.equals(conversation.getType())) {
+            throw new BusinessException(ResultCode.GROUP_NOT_FOUND);
+        }
+
+        // 检查用户是否存在
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new BusinessException(ResultCode.USER_NOT_FOUND);
+        }
+
+        // 检查是否已经是群成员
+        LambdaQueryWrapper<ConversationMember> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(ConversationMember::getConversationId, groupId)
+               .eq(ConversationMember::getUserId, userId);
+        if (conversationMemberMapper.selectCount(wrapper) > 0) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "用户已是群成员");
+        }
+
+        // 添加成员
+        ConversationMember member = new ConversationMember();
+        member.setConversationId(groupId);
+        member.setUserId(userId);
+        member.setRole(ConversationMember.ROLE_MEMBER);
+        member.setJoinTime(LocalDateTime.now());
+        conversationMemberMapper.insert(member);
+
+        log.info("添加群成员: groupId={}, userId={}", groupId, userId);
+    }
+
+    @Override
+    @Transactional
+    public AdminGroupResponse createGroup(String name, Long ownerId, List<Long> memberIds) {
+        // 检查群主是否存在
+        User owner = userMapper.selectById(ownerId);
+        if (owner == null) {
+            throw new BusinessException(ResultCode.USER_NOT_FOUND, "群主用户不存在");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+
+        // 创建会话
+        Conversation conversation = new Conversation();
+        conversation.setType(TYPE_GROUP);
+        conversation.setName(name);
+        conversation.setOwnerId(ownerId);
+        conversation.setCreatedAt(now);
+        conversation.setUpdatedAt(now);
+        conversationMapper.insert(conversation);
+
+        // 创建群组
+        Group group = new Group();
+        group.setName(name);
+        group.setOwnerId(ownerId);
+        group.setType(Group.TYPE_NORMAL);
+        group.setMaxMembers(500);
+        group.setConversationId(conversation.getId());
+        group.setCreatedAt(now);
+        group.setUpdatedAt(now);
+        groupMapper.insert(group);
+
+        // 添加群主为成员
+        ConversationMember ownerMember = new ConversationMember();
+        ownerMember.setConversationId(conversation.getId());
+        ownerMember.setUserId(ownerId);
+        ownerMember.setRole(ConversationMember.ROLE_OWNER);
+        ownerMember.setJoinTime(now);
+        conversationMemberMapper.insert(ownerMember);
+
+        // 添加其他成员
+        if (memberIds != null && !memberIds.isEmpty()) {
+            for (Long memberId : memberIds) {
+                if (!memberId.equals(ownerId)) {
+                    User memberUser = userMapper.selectById(memberId);
+                    if (memberUser != null) {
+                        ConversationMember member = new ConversationMember();
+                        member.setConversationId(conversation.getId());
+                        member.setUserId(memberId);
+                        member.setRole(ConversationMember.ROLE_MEMBER);
+                        member.setJoinTime(now);
+                        conversationMemberMapper.insert(member);
+                    }
+                }
+            }
+        }
+
+        log.info("创建群组: groupId={}, name={}, ownerId={}", group.getId(), name, ownerId);
+
+        return AdminGroupResponse.builder()
+                .id(conversation.getId())
+                .conversationId(conversation.getId())
+                .name(name)
+                .ownerId(ownerId)
+                .ownerName(owner.getNickname())
+                .memberCount(memberIds != null ? memberIds.size() + 1 : 1)
+                .createdAt(now)
+                .build();
     }
 
     @Override

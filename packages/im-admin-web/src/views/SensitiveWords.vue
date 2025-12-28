@@ -47,33 +47,48 @@
       </div>
 
       <!-- 表格 -->
-      <el-table :data="words" v-loading="loading" stripe>
-        <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column prop="word" label="敏感词" min-width="150" />
-        <el-table-column label="分类" width="100">
+      <el-table
+        :data="words"
+        v-loading="loading"
+        :header-cell-style="{ background: '#fafafa', color: '#374151', fontWeight: '600' }"
+      >
+        <el-table-column label="敏感词" min-width="200">
           <template #default="{ row }">
-            <el-tag :type="getCategoryType(row.category)">{{ getCategoryName(row.category) }}</el-tag>
+            <span class="word-text">{{ row.word }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="处理方式" width="100">
+        <el-table-column label="分类" width="100" align="center">
           <template #default="{ row }">
-            {{ getHandleTypeName(row.handleType) }}
+            <el-tag :type="getCategoryType(row.category)" size="small" effect="light" round>
+              {{ getCategoryName(row.category) }}
+            </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="replacement" label="替换内容" width="120" />
-        <el-table-column label="状态" width="80">
+        <el-table-column label="处理方式" width="100" align="center">
+          <template #default="{ row }">
+            <span class="handle-type">{{ getHandleTypeName(row.handleType) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="替换内容" width="120">
+          <template #default="{ row }">
+            <span class="replacement-text">{{ row.replacement || '-' }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="80" align="center">
           <template #default="{ row }">
             <el-switch v-model="row.enabled" @change="toggleEnabled(row)" />
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="150" fixed="right">
+        <el-table-column label="操作" width="140" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button type="primary" link @click="editWord(row)">编辑</el-button>
-            <el-popconfirm title="确定删除该敏感词?" @confirm="handleDelete(row)">
-              <template #reference>
-                <el-button type="danger" link>删除</el-button>
-              </template>
-            </el-popconfirm>
+            <div class="action-buttons">
+              <el-button type="primary" size="small" plain @click="editWord(row)">编辑</el-button>
+              <el-popconfirm title="确定删除该敏感词?" @confirm="handleDelete(row)">
+                <template #reference>
+                  <el-button type="danger" size="small" plain>删除</el-button>
+                </template>
+              </el-popconfirm>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -348,9 +363,37 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.word-text {
+  font-weight: 500;
+  color: #1f2937;
+}
+
+.handle-type {
+  font-size: 13px;
+  color: #4b5563;
+}
+
+.replacement-text {
+  font-size: 13px;
+  color: #6b7280;
+  font-family: 'SF Mono', Monaco, monospace;
+}
+
+.action-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+}
+
 .pagination {
   margin-top: 20px;
   display: flex;
   justify-content: flex-end;
+}
+
+/* 表格行悬浮效果 */
+:deep(.el-table__row:hover) {
+  background-color: #f8fafc !important;
 }
 </style>

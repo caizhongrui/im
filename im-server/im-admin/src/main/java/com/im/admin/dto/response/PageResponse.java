@@ -5,6 +5,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
+
 import java.util.List;
 
 /**
@@ -52,6 +54,19 @@ public class PageResponse<T> {
                 .page(page)
                 .size(size)
                 .totalPages(totalPages)
+                .build();
+    }
+
+    /**
+     * 从 MyBatis-Plus IPage 创建分页响应
+     */
+    public static <T> PageResponse<T> of(IPage<T> iPage) {
+        return PageResponse.<T>builder()
+                .list(iPage.getRecords())
+                .total(iPage.getTotal())
+                .page((int) iPage.getCurrent())
+                .size((int) iPage.getSize())
+                .totalPages((int) iPage.getPages())
                 .build();
     }
 }

@@ -46,21 +46,28 @@
       </div>
 
       <!-- 表格 -->
-      <el-table :data="messages" v-loading="loading" stripe>
-        <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column label="发送人" width="150">
+      <el-table
+        :data="messages"
+        v-loading="loading"
+        :header-cell-style="{ background: '#fafafa', color: '#374151', fontWeight: '600' }"
+        :row-style="{ cursor: 'pointer' }"
+        @row-click="viewDetail"
+      >
+        <el-table-column label="发送人" width="180">
           <template #default="{ row }">
             <div class="user-cell">
-              <el-avatar :size="32" :src="row.senderAvatar">
+              <el-avatar :size="36" :src="row.senderAvatar" class="sender-avatar">
                 {{ row.senderName?.[0] }}
               </el-avatar>
-              <span class="ml-2">{{ row.senderName }}</span>
+              <span class="sender-name">{{ row.senderName }}</span>
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="类型" width="100">
+        <el-table-column label="类型" width="90" align="center">
           <template #default="{ row }">
-            <el-tag :type="getTypeTag(row.type)">{{ getTypeName(row.type) }}</el-tag>
+            <el-tag :type="getTypeTag(row.type)" size="small" effect="light" round>
+              {{ getTypeName(row.type) }}
+            </el-tag>
           </template>
         </el-table-column>
         <el-table-column label="内容" min-width="300">
@@ -70,15 +77,23 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="sendTime" label="发送时间" width="180" />
-        <el-table-column label="操作" width="120" fixed="right">
+        <el-table-column label="发送时间" width="160">
           <template #default="{ row }">
-            <el-button type="primary" link @click="viewDetail(row)">详情</el-button>
-            <el-popconfirm title="确定删除该消息?" @confirm="handleDelete(row)">
-              <template #reference>
-                <el-button type="danger" link>删除</el-button>
-              </template>
-            </el-popconfirm>
+            <span class="text-secondary">{{ row.sendTime }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="140" fixed="right" align="center">
+          <template #default="{ row }">
+            <div class="action-buttons" @click.stop>
+              <el-button type="primary" size="small" plain @click="viewDetail(row)">
+                详情
+              </el-button>
+              <el-popconfirm title="确定删除该消息?" @confirm="handleDelete(row)">
+                <template #reference>
+                  <el-button type="danger" size="small" plain>删除</el-button>
+                </template>
+              </el-popconfirm>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -160,7 +175,14 @@ const currentMessage = ref<Message | null>(null)
 const fetchMessages = async () => {
   loading.value = true
   try {
-    const result = await get<{ list: Message[]; total: number }>('/admin/messages', query)
+    // 过滤掉空字符串参数
+    const params: Record<string, any> = { page: query.page, size: query.size }
+    if (query.keyword) params.keyword = query.keyword
+    if (query.type) params.type = query.type
+    if (query.startDate) params.startDate = query.startDate
+    if (query.endDate) params.endDate = query.endDate
+
+    const result = await get<{ list: Message[]; total: number }>('/admin/messages', params)
     messages.value = result.list
     total.value = result.total
   } catch (error) {
@@ -244,14 +266,36 @@ onMounted(() => {
   align-items: center;
 }
 
-.ml-2 {
-  margin-left: 8px;
+.sender-avatar {
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.sender-name {
+  margin-left: 10px;
+  font-weight: 500;
+  color: #1f2937;
 }
 
 .message-content {
   word-break: break-all;
   max-height: 60px;
   overflow: hidden;
+  color: #4b5563;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.text-secondary {
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.action-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
 }
 
 .detail-content {
@@ -270,5 +314,10 @@ onMounted(() => {
   margin-top: 20px;
   display: flex;
   justify-content: flex-end;
+}
+
+/* 表格行悬浮效果 */
+:deep(.el-table__row:hover) {
+  background-color: #f8fafc !important;
 }
 </style>

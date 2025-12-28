@@ -9,7 +9,7 @@ import router from './router'
 import './styles/index.css'
 
 // 初始化 API 客户端
-initApiClient('/api/admin')
+initApiClient('/api')
 
 const app = createApp(App)
 

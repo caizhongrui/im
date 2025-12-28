@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref, shallowRef, computed, triggerRef } from 'vue'
+import { ref, shallowRef, computed } from 'vue'
 import type { User, Conversation, Message, Group } from '../types'
 import { userApi } from '../api/user'
 import { conversationApi } from '../api/conversation'
@@ -55,6 +55,13 @@ export const useUserStore = defineStore('user', () => {
     } finally {
       user.value = null
       clearToken()
+      // 重置其他 store 的状态
+      const conversationStore = useConversationStore()
+      const messageStore = useMessageStore()
+      const contactStore = useContactStore()
+      conversationStore.$reset()
+      messageStore.$reset()
+      contactStore.$reset()
     }
   }
 
@@ -138,6 +145,13 @@ export const useConversationStore = defineStore('conversation', () => {
     }
   }
 
+  // 重置状态（退出登录时调用）
+  const $reset = () => {
+    conversations.value = []
+    currentConversation.value = null
+    loading.value = false
+  }
+
   // 获取或创建私聊会话
   const getOrCreatePrivateConversation = async (targetUserId: number): Promise<Conversation> => {
     const conversation = await conversationApi.getOrCreatePrivateConversation(targetUserId)
@@ -173,7 +187,8 @@ export const useConversationStore = defineStore('conversation', () => {
     addConversation,
     removeConversation,
     getOrCreatePrivateConversation,
-    getGroupConversation
+    getGroupConversation,
+    $reset
   }
 })
 
@@ -261,6 +276,13 @@ export const useMessageStore = defineStore('message', () => {
     hasMore.value = newHasMore
   }
 
+  // 重置状态（退出登录时调用）
+  const $reset = () => {
+    messagesMap.value = new Map()
+    loading.value = false
+    hasMore.value = new Map()
+  }
+
   return {
     messagesMap,
     loading,
@@ -272,7 +294,8 @@ export const useMessageStore = defineStore('message', () => {
     updateMessage,
     removeMessage,
     replaceMessage,
-    clearMessages
+    clearMessages,
+    $reset
   }
 })
 
@@ -342,6 +365,14 @@ export const useContactStore = defineStore('contact', () => {
     groups.value = groups.value.filter(g => g.id !== groupId)
   }
 
+  // 重置状态（退出登录时调用）
+  const $reset = () => {
+    friends.value = []
+    groups.value = []
+    friendRequests.value = []
+    loading.value = false
+  }
+
   return {
     friends,
     groups,
@@ -353,6 +384,7 @@ export const useContactStore = defineStore('contact', () => {
     addFriend,
     removeFriend,
     addGroup,
-    removeGroup
+    removeGroup,
+    $reset
   }
 })

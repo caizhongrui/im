@@ -34,47 +34,78 @@
       </div>
 
       <!-- 表格 -->
-      <el-table :data="clients" v-loading="loading" stripe>
-        <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column label="应用" min-width="200">
+      <el-table
+        :data="clients"
+        v-loading="loading"
+        :header-cell-style="{ background: '#fafafa', color: '#374151', fontWeight: '600' }"
+        :row-style="{ cursor: 'pointer' }"
+        @row-click="viewDetail"
+      >
+        <el-table-column label="应用信息" min-width="280">
           <template #default="{ row }">
             <div class="app-cell">
-              <el-avatar :size="40" :src="row.logo" shape="square">
+              <el-avatar :size="44" :src="row.logo" shape="square" class="app-avatar">
                 {{ row.name?.[0] }}
               </el-avatar>
               <div class="app-info">
                 <div class="app-name">{{ row.name }}</div>
-                <div class="app-id">{{ row.clientId }}</div>
+                <div class="app-meta">
+                  <span class="app-id">{{ row.clientId }}</span>
+                  <span class="app-owner">{{ row.ownerName }}</span>
+                </div>
               </div>
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="ownerName" label="所有者" width="120" />
-        <el-table-column label="状态" width="100">
+        <el-table-column label="状态" width="100" align="center">
           <template #default="{ row }">
-            <el-tag :type="getStatusType(row.status)">{{ row.statusText }}</el-tag>
+            <el-tag :type="getStatusType(row.status)" size="small" effect="light" round>
+              {{ row.statusText }}
+            </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="apiCallCount" label="API调用" width="100" />
-        <el-table-column prop="createdAt" label="创建时间" width="180" />
-        <el-table-column label="操作" width="250" fixed="right">
+        <el-table-column label="API调用" width="100" align="center">
           <template #default="{ row }">
-            <el-button type="primary" link @click="viewDetail(row)">详情</el-button>
-            <template v-if="row.status === 0">
-              <el-button type="success" link @click="handleApprove(row)">通过</el-button>
-              <el-button type="danger" link @click="handleReject(row)">拒绝</el-button>
-            </template>
-            <template v-else-if="row.status === 1">
-              <el-button type="warning" link @click="handleDisable(row)">禁用</el-button>
-            </template>
-            <template v-else-if="row.status === 2">
-              <el-button type="success" link @click="handleEnable(row)">启用</el-button>
-            </template>
-            <el-popconfirm title="确定重置密钥?" @confirm="handleResetSecret(row)">
-              <template #reference>
-                <el-button type="info" link>重置密钥</el-button>
+            <span class="api-count">{{ row.apiCallCount }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="创建时间" width="160">
+          <template #default="{ row }">
+            <span class="text-secondary">{{ row.createdAt }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="200" fixed="right" align="center">
+          <template #default="{ row }">
+            <div class="action-buttons" @click.stop>
+              <template v-if="row.status === 0">
+                <el-button type="success" size="small" plain @click="handleApprove(row)">通过</el-button>
+                <el-button type="danger" size="small" plain @click="handleReject(row)">拒绝</el-button>
               </template>
-            </el-popconfirm>
+              <template v-else-if="row.status === 1">
+                <el-button type="warning" size="small" plain @click="handleDisable(row)">禁用</el-button>
+              </template>
+              <template v-else-if="row.status === 2">
+                <el-button type="success" size="small" plain @click="handleEnable(row)">启用</el-button>
+              </template>
+              <el-dropdown trigger="click">
+                <el-button size="small" plain>
+                  更多
+                  <el-icon class="el-icon--right"><ArrowDown /></el-icon>
+                </el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item @click="viewDetail(row)">
+                      <el-icon><View /></el-icon>
+                      查看详情
+                    </el-dropdown-item>
+                    <el-dropdown-item divided @click="confirmResetSecret(row)">
+                      <el-icon><Key /></el-icon>
+                      重置密钥
+                    </el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -122,7 +153,8 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Search } from '@element-plus/icons-vue'
+import { Search, ArrowDown, View, Key } from '@element-plus/icons-vue'
+import { ElMessageBox } from 'element-plus'
 import { get, post } from '@im/shared/api'
 
 interface Client {
@@ -220,10 +252,29 @@ const handleEnable = async (client: Client) => {
   }
 }
 
+const confirmResetSecret = (client: Client) => {
+  ElMessageBox.confirm(
+    `确定要重置应用 "${client.name}" 的密钥吗？`,
+    '重置密钥',
+    {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning',
+    }
+  ).then(() => handleResetSecret(client)).catch(() => {})
+}
+
 const handleResetSecret = async (client: Client) => {
   try {
     const result = await post<{ clientSecret: string }>(`/admin/clients/${client.id}/reset-secret`)
-    ElMessage.success(`新密钥: ${result.clientSecret}`)
+    ElMessageBox.alert(
+      `新密钥: <strong style="color: #409EFF; font-size: 14px;">${result.clientSecret}</strong><br/><small style="color: #909399;">请妥善保管，此密钥只显示一次</small>`,
+      '密钥重置成功',
+      {
+        dangerouslyUseHTMLString: true,
+        confirmButtonText: '我已记录',
+      }
+    )
   } catch (error) {
     console.error('Failed to reset secret:', error)
   }
@@ -249,19 +300,61 @@ onMounted(() => {
   align-items: center;
 }
 
+.app-avatar {
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
 .app-info {
   margin-left: 12px;
+  min-width: 0;
 }
 
 .app-name {
-  font-weight: 500;
-  color: #303133;
+  font-weight: 600;
+  color: #1f2937;
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+
+.app-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .app-id {
   font-size: 12px;
-  color: #909399;
+  color: #6b7280;
   font-family: monospace;
+}
+
+.app-owner {
+  font-size: 12px;
+  color: #9ca3af;
+}
+
+.app-owner::before {
+  content: '·';
+  margin-right: 12px;
+  color: #d1d5db;
+}
+
+.api-count {
+  font-weight: 500;
+  color: #409EFF;
+}
+
+.text-secondary {
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.action-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
 }
 
 .mr-1 {
@@ -272,5 +365,10 @@ onMounted(() => {
   margin-top: 20px;
   display: flex;
   justify-content: flex-end;
+}
+
+/* 表格行悬浮效果 */
+:deep(.el-table__row:hover) {
+  background-color: #f8fafc !important;
 }
 </style>
