@@ -1,7 +1,7 @@
 package com.im.core.dto.response;
 
-import com.im.domain.entity.ConversationMember;
-import com.im.domain.entity.User;
+import com.im.core.entity.ConversationMember;
+import com.im.core.entity.User;
 import lombok.Builder;
 import lombok.Data;
 

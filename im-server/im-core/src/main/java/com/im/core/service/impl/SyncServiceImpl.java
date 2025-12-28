@@ -2,8 +2,8 @@ package com.im.core.service.impl;
 
 import com.im.core.dto.request.SyncMessagesRequest;
 import com.im.core.dto.response.*;
-import com.im.domain.entity.*;
-import com.im.domain.mapper.*;
+import com.im.core.entity.*;
+import com.im.core.mapper.*;
 import com.im.core.search.MessageDocument;
 import com.im.core.service.ConversationService;
 import com.im.core.service.MessagePushService;

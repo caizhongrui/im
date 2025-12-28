@@ -1,10 +1,10 @@
 package com.im.core.service.impl;
 
 import com.im.core.dto.response.MessageResponse;
-import com.im.domain.entity.MentionRecord;
-import com.im.domain.entity.User;
-import com.im.domain.mapper.MentionRecordMapper;
-import com.im.domain.mapper.UserMapper;
+import com.im.core.entity.MentionRecord;
+import com.im.core.entity.User;
+import com.im.core.mapper.MentionRecordMapper;
+import com.im.core.mapper.UserMapper;
 import com.im.core.search.MessageDocument;
 import com.im.core.service.ConversationService;
 import com.im.core.service.MentionService;

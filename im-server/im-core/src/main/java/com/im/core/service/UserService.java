@@ -2,32 +2,14 @@ package com.im.core.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.im.common.result.PageResult;
-import com.im.core.dto.request.LoginRequest;
-import com.im.core.dto.request.RegisterRequest;
 import com.im.core.dto.request.UpdateUserRequest;
-import com.im.core.dto.response.LoginResponse;
 import com.im.core.dto.response.UserResponse;
-import com.im.domain.entity.User;
+import com.im.core.entity.User;
 
 /**
  * 用户服务接口
  */
 public interface UserService extends IService<User> {
-
-    /**
-     * 用户登录
-     */
-    LoginResponse login(LoginRequest request, String ip);
-
-    /**
-     * 用户注册
-     */
-    UserResponse register(RegisterRequest request);
-
-    /**
-     * 刷新令牌
-     */
-    LoginResponse refreshToken(String refreshToken);
 
     /**
      * 获取当前用户信息
@@ -73,4 +55,9 @@ public interface UserService extends IService<User> {
      * 更新用户头像
      */
     void updateAvatar(Long userId, String avatarUrl);
+
+    /**
+     * 创建用户（用于注册）
+     */
+    User createUser(String username, String password, String nickname);
 }

@@ -1,6 +1,6 @@
 package com.im.core.dto.response;
 
-import com.im.domain.entity.QuickReply;
+import com.im.core.entity.QuickReply;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

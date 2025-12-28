@@ -1,6 +1,6 @@
 package com.im.core.dto.response;
 
-import com.im.domain.entity.Emoji;
+import com.im.core.entity.Emoji;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

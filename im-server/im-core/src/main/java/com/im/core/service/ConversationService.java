@@ -2,8 +2,8 @@ package com.im.core.service;
 
 import com.im.core.dto.request.CreateConversationRequest;
 import com.im.core.dto.response.ConversationResponse;
-import com.im.domain.entity.Conversation;
-import com.im.domain.entity.ConversationMember;
+import com.im.core.entity.Conversation;
+import com.im.core.entity.ConversationMember;
 
 import java.util.List;
 

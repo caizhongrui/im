@@ -1,6 +1,6 @@
 package com.im.core.dto.response;
 
-import com.im.domain.entity.Project;
+import com.im.core.entity.Project;
 import lombok.Builder;
 import lombok.Data;
 

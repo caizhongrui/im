@@ -12,7 +12,7 @@
 
     <artifactId>im-core</artifactId>
     <name>IM Core</name>
-    <description>核心业务模块 - 用户、消息、群组、文件等</description>
+    <description>核心业务模块 - 实体、Mapper、Service</description>
 
     <dependencies>
         <!-- 内部模块 -->
@@ -22,14 +22,16 @@
         </dependency>
         <dependency>
             <groupId>com.im</groupId>
-            <artifactId>im-domain</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.im</groupId>
             <artifactId>im-websocket</artifactId>
         </dependency>
 
-        <!-- Spring Security -->
+        <!-- Spring Boot Web -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <!-- Spring Security (for PasswordEncoder) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security</artifactId>
@@ -66,14 +68,5 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webflux</artifactId>
         </dependency>
-
-        <!-- Spring Security Test -->
-        <dependency>
-            <groupId>org.springframework.security</groupId>
-            <artifactId>spring-security-test</artifactId>
-            <scope>test</scope>
-        </dependency>
     </dependencies>
-
-    <!-- im-core is now a library module, main application is in im-admin -->
 </project>
