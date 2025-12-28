@@ -1833,7 +1833,9 @@ const latestAnnouncement = computed(() => {
 const currentConversation = computed(() => conversationStore.currentConversation)
 const messages = computed(() => {
   if (!currentConversation.value) return []
-  return messageStore.getMessages(currentConversation.value.id)
+  // 直接访问 messagesMap 确保 Vue 正确追踪响应式依赖
+  const map = messageStore.messagesMap
+  return map.get(String(currentConversation.value.id)) || []
 })
 
 // 虚拟滚动模式下的消息列表（包含时间分割线）
