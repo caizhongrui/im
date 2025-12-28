@@ -8,11 +8,11 @@ import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
- * IM 核心服务启动类
+ * IM API 服务启动类（客户端 API 入口）
  */
 @SpringBootApplication
-@ComponentScan(basePackages = {"com.im.common", "com.im.core", "com.im.websocket", "com.im.admin", "com.im.openapi"})
-@MapperScan({"com.im.core.mapper", "com.im.openapi.mapper"})
+@ComponentScan(basePackages = {"com.im.common", "com.im.core", "com.im.websocket", "com.im.api"})
+@MapperScan("com.im.core.mapper")
 @EnableAsync
 @EnableScheduling
 public class ImApiApplication {

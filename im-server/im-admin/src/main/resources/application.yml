@@ -1,7 +1,7 @@
 server:
-  port: 8080
+  port: 8082
   servlet:
-    context-path: /api
+    context-path: /admin
 
 spring:
   application:
@@ -82,9 +82,10 @@ elasticsearch:
   username:
   password:
 
-# WebSocket 配置
+# WebSocket 配置（管理后台不启动 WebSocket 服务）
 websocket:
-  port: 8081
+  enabled: false
+  port: 8083
   path: /ws
 
 # 日志配置

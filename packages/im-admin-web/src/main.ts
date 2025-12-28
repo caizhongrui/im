@@ -8,8 +8,8 @@ import App from './App.vue'
 import router from './router'
 import './styles/index.css'
 
-// 初始化 API 客户端
-initApiClient('/api')
+// 初始化 API 客户端（管理后台）
+initApiClient('/admin')
 
 const app = createApp(App)
 

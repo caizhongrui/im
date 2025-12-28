@@ -29,11 +29,14 @@ import java.util.concurrent.TimeUnit;
 @RequiredArgsConstructor
 public class WebSocketServer {
 
-    @Value("${websocket.port:8081}")
+    @Value("${websocket.port:8083}")
     private int port;
 
     @Value("${websocket.path:/ws}")
     private String path;
+
+    @Value("${websocket.enabled:true}")
+    private boolean enabled;
 
     private final WebSocketHandler webSocketHandler;
     private final WebSocketAuthHandler webSocketAuthHandler;
@@ -45,6 +48,10 @@ public class WebSocketServer {
 
     @PostConstruct
     public void start() {
+        if (!enabled) {
+            log.info("WebSocket 服务已禁用");
+            return;
+        }
         new Thread(this::run, "websocket-server").start();
     }
 

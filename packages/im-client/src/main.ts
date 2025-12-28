@@ -8,7 +8,7 @@ import router from './router'
 import './styles/index.css'
 
 // 初始化 API 客户端 - 生产环境使用配置的服务器地址
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api'
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8081/api'
 initApiClient(apiBaseUrl)
 
 const app = createApp(App)

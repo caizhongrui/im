@@ -319,9 +319,9 @@ onMounted(async () => {
     // 加载用户设置（会自动应用主题、深色模式等）
     await loadSettings()
 
-    const serverUrl = localStorage.getItem('serverUrl') || 'http://localhost:8080'
-    // WebSocket 服务运行在 8081 端口
-    const wsUrl = serverUrl.replace('http', 'ws').replace(':8080', ':8081') + '/ws'
+    const serverUrl = localStorage.getItem('serverUrl') || 'http://localhost:8081'
+    // WebSocket 服务运行在 8083 端口
+    const wsUrl = serverUrl.replace('http', 'ws').replace(':8081', ':8083') + '/ws'
 
     const ws = initWebSocket({
       url: wsUrl,
