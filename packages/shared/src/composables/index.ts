@@ -201,3 +201,20 @@ export const useOnlineStatus = () => {
     isOnline
   }
 }
+
+// 被踢下线处理 composable
+export const useKickedHandler = (onKicked: (message: string) => void) => {
+  const { client } = useWebSocket()
+  const kicked = ref(false)
+
+  onMounted(() => {
+    client.value?.on('KICKED', (wsMessage: WSMessage<string>) => {
+      kicked.value = true
+      onKicked(wsMessage.data || '您的账号在其他设备登录，您已被迫下线')
+    })
+  })
+
+  return {
+    kicked
+  }
+}

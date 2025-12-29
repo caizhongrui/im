@@ -23,9 +23,11 @@ class WebSocketClient {
   private messageSeq = 0
   private handlers: Map<string, Set<MessageHandler>> = new Map()
   private pendingMessages: WSMessage[] = []
+  private kickedByOtherDevice = false  // 是否被其他设备踢下线
 
   public connected = ref(false)
   public connecting = ref(false)
+  public kicked = ref(false)  // 暴露给外部检测是否被踢
 
   constructor(options: SocketOptions) {
     this.options = {
@@ -129,6 +131,15 @@ class WebSocketClient {
     // 处理心跳响应
     if (message.type === 'PONG') {
       return
+    }
+
+    // 处理被踢下线消息
+    if (message.type === 'KICKED') {
+      console.warn('[WebSocket] Kicked by other device:', message.data)
+      this.kickedByOtherDevice = true
+      this.kicked.value = true
+      // 不要重连，直接断开
+      this.reconnectAttempts = this.options.maxReconnectAttempts!
     }
 
     // 触发对应类型的处理器

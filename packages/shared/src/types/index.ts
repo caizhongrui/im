@@ -274,7 +274,8 @@ export enum WSMessageType {
   FRIEND_ACCEPTED = 'FRIEND_ACCEPTED',
   FRIEND_REJECTED = 'FRIEND_REJECTED',
   GROUP_EVENT = 'GROUP_EVENT',
-  REVOKE = 'REVOKE'
+  REVOKE = 'REVOKE',
+  KICKED = 'KICKED'  // 被踢下线（其他设备登录）
 }
 
 // 群组事件类型

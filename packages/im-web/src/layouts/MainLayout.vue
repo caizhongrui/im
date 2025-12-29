@@ -186,6 +186,12 @@ const totalUnread = computed(() => conversationStore.totalUnread)
 
 // 全局 WebSocket 消息处理 - 更新会话列表和未读数
 const handleGlobalMessage = (wsMessage: WSMessage) => {
+  // 处理被踢下线
+  if (wsMessage.type === 'KICKED') {
+    handleKicked(wsMessage.data as string)
+    return
+  }
+
   // 处理新消息
   if (wsMessage.type === 'MESSAGE') {
     handleNewMessage(wsMessage)
@@ -205,6 +211,22 @@ const handleGlobalMessage = (wsMessage: WSMessage) => {
     updateUserOnlineStatus(userId, false)
     return
   }
+}
+
+// 处理被踢下线
+const handleKicked = async (message: string) => {
+  // 断开 WebSocket（防止重连）
+  const ws = getWebSocket()
+  if (ws) {
+    ws.disconnect()
+  }
+
+  // 清除本地登录状态
+  await userStore.logout()
+
+  // 显示提示并跳转到登录页
+  alert(message || '您的账号在其他设备登录，您已被迫下线')
+  router.push('/login')
 }
 
 // 处理新消息

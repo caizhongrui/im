@@ -63,4 +63,5 @@ public class WSMessage<T> {
     public static final String TYPE_FRIEND_ACCEPTED = "FRIEND_ACCEPTED";      // 好友请求被接受
     public static final String TYPE_FRIEND_REJECTED = "FRIEND_REJECTED";      // 好友请求被拒绝
     public static final String TYPE_GROUP_EVENT = "GROUP_EVENT";              // 群组事件
+    public static final String TYPE_KICKED = "KICKED";                        // 被踢下线（其他设备登录）
 }

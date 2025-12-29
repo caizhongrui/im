@@ -1,5 +1,7 @@
 package com.im.websocket.server;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.im.websocket.protocol.WSMessage;
 import io.netty.channel.Channel;
 import io.netty.channel.group.ChannelGroup;
 import io.netty.channel.group.DefaultChannelGroup;
@@ -14,7 +16,6 @@ import org.springframework.stereotype.Component;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 
 /**
  * WebSocket 连接管理器
@@ -56,13 +57,41 @@ public class ChannelManager {
      */
     private static final Map<Channel, Long> CHANNEL_USER = new ConcurrentHashMap<>();
 
+    private static final ObjectMapper objectMapper = new ObjectMapper();
+
     /**
-     * 添加连接
+     * 添加连接（单设备登录：踢掉旧连接）
      */
     public void addChannel(Channel channel, Long userId, String username) {
         // 设置属性
         channel.attr(USER_ID_KEY).set(userId);
         channel.attr(USERNAME_KEY).set(username);
+
+        // 【单设备登录】踢掉该用户的所有旧连接
+        Set<Channel> existingChannels = USER_CHANNELS.get(userId);
+        if (existingChannels != null && !existingChannels.isEmpty()) {
+            log.info("用户 {} 已有 {} 个连接，执行踢下线", userId, existingChannels.size());
+            for (Channel oldChannel : existingChannels) {
+                if (oldChannel != channel && oldChannel.isActive()) {
+                    // 发送踢下线消息
+                    try {
+                        WSMessage<String> kickedMsg = WSMessage.of(
+                            WSMessage.TYPE_KICKED,
+                            "您的账号在其他设备登录，您已被迫下线"
+                        );
+                        String json = objectMapper.writeValueAsString(kickedMsg);
+                        oldChannel.writeAndFlush(new TextWebSocketFrame(json));
+                        log.info("向旧连接发送踢下线消息: userId={}, channelId={}", userId, oldChannel.id());
+                    } catch (Exception e) {
+                        log.error("发送踢下线消息失败", e);
+                    }
+                    // 关闭旧连接
+                    oldChannel.close();
+                }
+            }
+            // 清空旧连接记录
+            existingChannels.clear();
+        }
 
         // 添加到全局组
         ALL_CHANNELS.add(channel);
