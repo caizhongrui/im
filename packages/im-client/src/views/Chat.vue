@@ -57,9 +57,10 @@
                   <div class="flex-1 min-w-0">
                     <div class="flex items-center justify-between gap-2">
                       <span class="text-sm font-medium text-text-primary dark:text-text-primary-dark truncate">{{ result.name }}</span>
-                      <span class="text-xs text-primary-500 shrink-0">{{ result.count }}条匹配</span>
+                      <span v-if="result.count > 0" class="text-xs text-primary-500 shrink-0">{{ result.count }}条匹配</span>
+                      <span v-else class="text-xs text-text-muted shrink-0">{{ result.preview }}</span>
                     </div>
-                    <p class="text-xs text-text-secondary truncate mt-0.5">{{ result.preview }}</p>
+                    <p v-if="result.count > 0" class="text-xs text-text-secondary truncate mt-0.5">{{ result.preview }}</p>
                   </div>
                 </div>
               </div>
@@ -70,7 +71,7 @@
               <svg class="w-10 h-10 mx-auto mb-2 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
-              <p class="text-sm">未找到相关消息</p>
+              <p class="text-sm">未找到相关会话或消息</p>
             </div>
 
             <!-- 关闭提示 -->
@@ -101,7 +102,16 @@
           >
             <!-- 头像 -->
             <div class="relative shrink-0">
+              <!-- 群聊使用组合头像 -->
+              <GroupAvatar
+                v-if="conversation.type === 'GROUP' && conversation.memberAvatars?.length"
+                :avatars="conversation.memberAvatars"
+                :name="conversation.name"
+                :size="isMinimal ? 'sm' : isCompact ? 'md' : 'lg'"
+              />
+              <!-- 私聊或无成员头像时使用普通头像 -->
               <Avatar
+                v-else
                 :src="conversation.avatar"
                 :name="conversation.name"
                 :size="isMinimal ? 'sm' : isCompact ? 'md' : 'lg'"
@@ -1660,6 +1670,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { storeToRefs } from 'pinia'
 import { useUserStore, useConversationStore, useMessageStore } from '@im/shared/stores'
 import { messageApi, conversationApi, groupApi, userApi, fileApi } from '@im/shared/api'
 import { saveMessages, searchMessagesByConversation, searchLocalMessages, getMessagesAroundTarget, type LocalMessage, type LocalMessageWithStrId } from '@im/shared/db'
@@ -1669,6 +1680,7 @@ import { detectLanguage, highlightCode, getLanguageName } from '@im/shared/utils
 import MessageContent from '@/components/MessageContent.vue'
 import EmojiPicker from '@/components/EmojiPicker.vue'
 import Avatar from '@/components/Avatar.vue'
+import GroupAvatar from '@/components/GroupAvatar.vue'
 import MessageReadStatus from '@/components/MessageReadStatus.vue'
 import ForwardDialog from '@/components/ForwardDialog.vue'
 import { useToast } from '@/composables/useToast'
@@ -1687,6 +1699,9 @@ const router = useRouter()
 const userStore = useUserStore()
 const conversationStore = useConversationStore()
 const messageStore = useMessageStore()
+
+// 使用 storeToRefs 确保 shallowRef 的响应式追踪正常工作
+const { messagesMap } = storeToRefs(messageStore)
 
 const searchKeyword = ref('')
 const searchTimer = ref<number | null>(null)
@@ -1833,9 +1848,8 @@ const latestAnnouncement = computed(() => {
 const currentConversation = computed(() => conversationStore.currentConversation)
 const messages = computed(() => {
   if (!currentConversation.value) return []
-  // 直接访问 messagesMap 确保 Vue 正确追踪响应式依赖
-  const map = messageStore.messagesMap
-  return map.get(String(currentConversation.value.id)) || []
+  // 使用 storeToRefs 解构的 messagesMap 确保响应式追踪正常工作
+  return messagesMap.value.get(String(currentConversation.value.id)) || []
 })
 
 // 虚拟滚动模式下的消息列表（包含时间分割线）
@@ -1868,9 +1882,13 @@ const searchResultsList = computed(() => {
     avatar: string
     count: number
     preview: string
+    isNameMatch?: boolean  // 标记是否为名称匹配
   }> = []
 
-  // 遍历搜索结果，匹配会话信息
+  const keyword = searchKeyword.value.trim().toLowerCase()
+  const addedConvIds = new Set<string>()
+
+  // 1. 先添加消息内容匹配的结果
   for (const [convIdStr, data] of messageSearchResults.value.entries()) {
     const conv = conversationStore.sortedConversations.find(c => String(c.id) === convIdStr)
     if (conv) {
@@ -1881,6 +1899,44 @@ const searchResultsList = computed(() => {
         count: data.count,
         preview: data.preview
       })
+      addedConvIds.add(convIdStr)
+    }
+  }
+
+  // 2. 再添加会话名称或群成员名称匹配的结果（排除已添加的）
+  if (keyword) {
+    for (const conv of conversationStore.sortedConversations) {
+      const convIdStr = String(conv.id)
+      if (addedConvIds.has(convIdStr)) continue
+
+      // 检查会话名称是否匹配
+      const nameMatch = conv.name.toLowerCase().includes(keyword)
+
+      // 检查群成员名称是否匹配
+      let memberMatch = false
+      let matchedMember = ''
+      if (conv.type === 'GROUP' && conv.memberNames?.length) {
+        const matched = conv.memberNames.find(name => name.toLowerCase().includes(keyword))
+        if (matched) {
+          memberMatch = true
+          matchedMember = matched
+        }
+      }
+
+      if (nameMatch || memberMatch) {
+        let preview = conv.type === 'GROUP' ? '群聊' : '私聊'
+        if (memberMatch && !nameMatch) {
+          preview = `包含成员: ${matchedMember}`
+        }
+        results.push({
+          conversationId: convIdStr,
+          name: conv.name,
+          avatar: conv.avatar,
+          count: 0,
+          preview,
+          isNameMatch: true
+        })
+      }
     }
   }
 
@@ -1910,7 +1966,7 @@ const convertLocalStrIdToMessage = (local: LocalMessageWithStrId): Message => ({
   sendTime: local.send_time
 })
 
-const goToSearchResult = async (result: { conversationId: string; name: string }) => {
+const goToSearchResult = async (result: { conversationId: string; name: string; count?: number }) => {
   // 关闭搜索下拉框
   showSearchDropdown.value = false
 
@@ -1928,6 +1984,12 @@ const goToSearchResult = async (result: { conversationId: string; name: string }
   searchKeyword.value = ''
   messageSearchResults.value = new Map()
 
+  // 如果是名称匹配（没有匹配消息），直接进入会话
+  if (!result.count || result.count === 0) {
+    selectConversation(conv)
+    return
+  }
+
   // 从本地数据库搜索匹配的消息
   const matchedMessages = await searchLocalMessages(keyword, {
     conversationId: conv.id,
@@ -1935,7 +1997,8 @@ const goToSearchResult = async (result: { conversationId: string; name: string }
   })
 
   if (matchedMessages.length === 0) {
-    toast.warning('未找到匹配的消息')
+    // 如果没找到匹配消息，也直接进入会话
+    selectConversation(conv)
     return
   }
 
@@ -3719,10 +3782,8 @@ const handleGroupEvent = (wsMessage: WSMessage) => {
         if (currentConvId === conversationId) {
           loadGroupMembers(conversationId)
         }
-        // 更新会话的成员数
-        conversationStore.updateConversation(conversationId, {
-          memberCount: (conversationStore.conversations.find(c => c.id === conversationId)?.memberCount || 0) + (data.addedMembers?.length || 0)
-        })
+        // 刷新会话信息以更新群头像
+        conversationStore.refreshConversation(conversationId)
       }
       break
 
@@ -3735,9 +3796,12 @@ const handleGroupEvent = (wsMessage: WSMessage) => {
         if (currentConvId === conversationId) {
           router.push('/chat')
         }
-      } else if (currentConvId === conversationId) {
-        // 其他成员被移除 - 刷新成员列表
-        loadGroupMembers(conversationId)
+      } else {
+        // 其他成员被移除 - 刷新成员列表和群头像
+        if (currentConvId === conversationId) {
+          loadGroupMembers(conversationId)
+        }
+        conversationStore.refreshConversation(conversationId)
       }
       break
 
@@ -3745,9 +3809,12 @@ const handleGroupEvent = (wsMessage: WSMessage) => {
       // 成员主动退出（使用字符串比较避免精度问题）
       if (String(data.leftUserId) === String(userStore.user?.id)) {
         // 自己退出 - 这种情况一般不会收到推送，因为是自己操作的
-      } else if (currentConvId === conversationId) {
-        // 其他成员退出 - 刷新成员列表
-        loadGroupMembers(conversationId)
+      } else {
+        // 其他成员退出 - 刷新成员列表和群头像
+        if (currentConvId === conversationId) {
+          loadGroupMembers(conversationId)
+        }
+        conversationStore.refreshConversation(conversationId)
       }
       break
 

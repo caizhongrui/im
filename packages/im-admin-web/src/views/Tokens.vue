@@ -94,17 +94,13 @@
       </el-table>
 
       <!-- 分页 -->
-      <div class="pagination">
-        <el-pagination
-          v-model:current-page="query.page"
-          v-model:page-size="query.size"
-          :total="total"
-          :page-sizes="[20, 50, 100]"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="fetchTokens"
-          @current-change="fetchTokens"
-        />
-      </div>
+      <Pagination
+        v-model:current-page="query.page"
+        v-model:page-size="query.size"
+        :total="total"
+        :page-sizes="[20, 50, 100]"
+        @change="fetchTokens"
+      />
     </div>
   </div>
 </template>
@@ -114,6 +110,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import { get, del, post } from '@im/shared/api'
+import Pagination from '@/components/Pagination.vue'
 
 interface Token {
   id: number
@@ -236,12 +233,6 @@ onMounted(() => {
 .text-secondary {
   color: #6b7280;
   font-size: 13px;
-}
-
-.pagination {
-  margin-top: 20px;
-  display: flex;
-  justify-content: flex-end;
 }
 
 /* 表格行悬浮效果 */

@@ -13,10 +13,9 @@ import com.im.core.entity.User;
 import com.im.core.mapper.UserMapper;
 import com.im.openapi.entity.ApiCallLog;
 import com.im.openapi.entity.OAuthClient;
-import com.im.openapi.entity.OAuthClientScope;
 import com.im.openapi.mapper.ApiCallLogMapper;
 import com.im.openapi.mapper.OAuthClientMapper;
-import com.im.openapi.mapper.OAuthClientScopeMapper;
+import com.im.openapi.service.ClientService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -31,6 +30,7 @@ import java.util.stream.Collectors;
 
 /**
  * 管理后台接入方服务实现
+ * 复用 ClientService 的核心逻辑
  */
 @Slf4j
 @Service
@@ -38,9 +38,9 @@ import java.util.stream.Collectors;
 public class AdminClientServiceImpl implements AdminClientService {
 
     private final OAuthClientMapper oAuthClientMapper;
-    private final OAuthClientScopeMapper oAuthClientScopeMapper;
     private final ApiCallLogMapper apiCallLogMapper;
     private final UserMapper userMapper;
+    private final ClientService clientService;
 
     @Override
     public PageResponse<AdminClientResponse> queryClients(ClientQueryRequest request) {
@@ -98,10 +98,8 @@ public class AdminClientServiceImpl implements AdminClientService {
         if (client == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "接入方不存在");
         }
-
-        client.setStatus(OAuthClient.STATUS_APPROVED);
-        oAuthClientMapper.updateById(client);
-
+        // 复用 ClientService 的审核方法
+        clientService.auditClient(client.getClientId(), true, null);
         log.info("审核通过接入方: id={}", id);
     }
 
@@ -112,15 +110,10 @@ public class AdminClientServiceImpl implements AdminClientService {
         if (client == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "接入方不存在");
         }
-
-        // 删除接入方
-        oAuthClientMapper.deleteById(id);
-
-        // 删除权限
-        LambdaQueryWrapper<OAuthClientScope> scopeWrapper = new LambdaQueryWrapper<>();
-        scopeWrapper.eq(OAuthClientScope::getClientId, client.getClientId());
-        oAuthClientScopeMapper.delete(scopeWrapper);
-
+        // 复用 ClientService 的审核方法
+        clientService.auditClient(client.getClientId(), false, reason);
+        // 删除被拒绝的接入方
+        clientService.adminDeleteClient(client.getClientId());
         log.info("拒绝接入方申请: id={}, reason={}", id, reason);
     }
 
@@ -131,10 +124,8 @@ public class AdminClientServiceImpl implements AdminClientService {
         if (client == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "接入方不存在");
         }
-
-        client.setStatus(OAuthClient.STATUS_DISABLED);
-        oAuthClientMapper.updateById(client);
-
+        // 复用 ClientService 的禁用方法
+        clientService.disableClient(client.getClientId());
         log.info("禁用接入方: id={}, reason={}", id, reason);
     }
 
@@ -145,10 +136,8 @@ public class AdminClientServiceImpl implements AdminClientService {
         if (client == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "接入方不存在");
         }
-
-        client.setStatus(OAuthClient.STATUS_APPROVED);
-        oAuthClientMapper.updateById(client);
-
+        // 复用 ClientService 的启用方法
+        clientService.enableClient(client.getClientId());
         log.info("启用接入方: id={}", id);
     }
 
@@ -159,13 +148,9 @@ public class AdminClientServiceImpl implements AdminClientService {
         if (client == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "接入方不存在");
         }
-
-        String newSecret = UUID.randomUUID().toString().replace("-", "");
-        client.setClientSecret(newSecret);
-        oAuthClientMapper.updateById(client);
-
+        // 复用 ClientService 的管理员重置密钥方法
+        String newSecret = clientService.adminResetClientSecret(client.getClientId());
         log.info("重置接入方密钥: id={}", id);
-
         return newSecret;
     }
 
@@ -176,15 +161,8 @@ public class AdminClientServiceImpl implements AdminClientService {
         if (client == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "接入方不存在");
         }
-
-        // 删除接入方
-        oAuthClientMapper.deleteById(id);
-
-        // 删除权限
-        LambdaQueryWrapper<OAuthClientScope> scopeWrapper = new LambdaQueryWrapper<>();
-        scopeWrapper.eq(OAuthClientScope::getClientId, client.getClientId());
-        oAuthClientScopeMapper.delete(scopeWrapper);
-
+        // 复用 ClientService 的管理员删除方法
+        clientService.adminDeleteClient(client.getClientId());
         log.info("删除接入方: id={}", id);
     }
 
@@ -195,20 +173,8 @@ public class AdminClientServiceImpl implements AdminClientService {
         if (client == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "接入方不存在");
         }
-
-        // 删除旧权限
-        LambdaQueryWrapper<OAuthClientScope> deleteWrapper = new LambdaQueryWrapper<>();
-        deleteWrapper.eq(OAuthClientScope::getClientId, client.getClientId());
-        oAuthClientScopeMapper.delete(deleteWrapper);
-
-        // 添加新权限
-        for (String scope : scopes) {
-            OAuthClientScope clientScope = new OAuthClientScope();
-            clientScope.setClientId(client.getClientId());
-            clientScope.setScope(scope);
-            oAuthClientScopeMapper.insert(clientScope);
-        }
-
+        // 复用 ClientService 的管理员更新权限方法
+        clientService.adminUpdateScopes(client.getClientId(), scopes);
         log.info("更新接入方权限: id={}, scopes={}", id, scopes);
     }
 
@@ -221,17 +187,17 @@ public class AdminClientServiceImpl implements AdminClientService {
 
         // 待审核
         LambdaQueryWrapper<OAuthClient> pendingWrapper = new LambdaQueryWrapper<>();
-        pendingWrapper.eq(OAuthClient::getStatus, 0);
+        pendingWrapper.eq(OAuthClient::getStatus, OAuthClient.STATUS_PENDING);
         stats.put("pending", oAuthClientMapper.selectCount(pendingWrapper));
 
         // 正常
         LambdaQueryWrapper<OAuthClient> activeWrapper = new LambdaQueryWrapper<>();
-        activeWrapper.eq(OAuthClient::getStatus, 1);
+        activeWrapper.eq(OAuthClient::getStatus, OAuthClient.STATUS_APPROVED);
         stats.put("active", oAuthClientMapper.selectCount(activeWrapper));
 
         // 禁用
         LambdaQueryWrapper<OAuthClient> disabledWrapper = new LambdaQueryWrapper<>();
-        disabledWrapper.eq(OAuthClient::getStatus, 2);
+        disabledWrapper.eq(OAuthClient::getStatus, OAuthClient.STATUS_DISABLED);
         stats.put("disabled", oAuthClientMapper.selectCount(disabledWrapper));
 
         return stats;
@@ -244,13 +210,8 @@ public class AdminClientServiceImpl implements AdminClientService {
         // 获取所有者信息
         User owner = userMapper.selectById(client.getOwnerId());
 
-        // 获取权限范围
-        LambdaQueryWrapper<OAuthClientScope> scopeWrapper = new LambdaQueryWrapper<>();
-        scopeWrapper.eq(OAuthClientScope::getClientId, client.getClientId());
-        List<OAuthClientScope> scopeList = oAuthClientScopeMapper.selectList(scopeWrapper);
-        List<String> scopes = scopeList.stream()
-                .map(OAuthClientScope::getScope)
-                .collect(Collectors.toList());
+        // 获取权限范围（复用 ClientService）
+        List<String> scopes = clientService.getClientScopes(client.getClientId());
 
         // 获取API调用统计
         LambdaQueryWrapper<ApiCallLog> callWrapper = new LambdaQueryWrapper<>();

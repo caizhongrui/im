@@ -1023,10 +1023,8 @@ const handleGroupEvent = (wsMessage: WSMessage) => {
         if (currentConvId === conversationId) {
           loadGroupMembers(conversationId)
         }
-        // 更新会话的成员数
-        conversationStore.updateConversation(conversationId, {
-          memberCount: (conversationStore.conversations.find(c => c.id === conversationId)?.memberCount || 0) + (data.addedMembers?.length || 0)
-        })
+        // 刷新会话信息以更新群头像
+        conversationStore.refreshConversation(conversationId)
       }
       break
 
@@ -1039,9 +1037,12 @@ const handleGroupEvent = (wsMessage: WSMessage) => {
         if (currentConvId === conversationId) {
           router.push('/chat')
         }
-      } else if (currentConvId === conversationId) {
-        // 其他成员被移除 - 刷新成员列表
-        loadGroupMembers(conversationId)
+      } else {
+        // 其他成员被移除 - 刷新成员列表和群头像
+        if (currentConvId === conversationId) {
+          loadGroupMembers(conversationId)
+        }
+        conversationStore.refreshConversation(conversationId)
       }
       break
 
@@ -1049,9 +1050,12 @@ const handleGroupEvent = (wsMessage: WSMessage) => {
       // 成员主动退出（使用字符串比较避免精度问题）
       if (String(data.leftUserId) === String(userStore.user?.id)) {
         // 自己退出 - 这种情况一般不会收到推送，因为是自己操作的
-      } else if (currentConvId === conversationId) {
-        // 其他成员退出 - 刷新成员列表
-        loadGroupMembers(conversationId)
+      } else {
+        // 其他成员退出 - 刷新成员列表和群头像
+        if (currentConvId === conversationId) {
+          loadGroupMembers(conversationId)
+        }
+        conversationStore.refreshConversation(conversationId)
       }
       break
 

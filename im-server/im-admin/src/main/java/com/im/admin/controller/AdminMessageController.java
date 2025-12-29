@@ -53,7 +53,11 @@ public class AdminMessageController {
     @DeleteMapping("/batch")
     public Result<Void> batchDeleteMessages(@RequestBody Map<String, Object> body) {
         @SuppressWarnings("unchecked")
-        List<Long> messageIds = (List<Long>) body.get("messageIds");
+        List<?> rawIds = (List<?>) body.get("messageIds");
+        // 兼容字符串和数字类型的消息ID（前端雪花ID可能是字符串）
+        List<Long> messageIds = rawIds.stream()
+                .map(id -> id instanceof String ? Long.parseLong((String) id) : ((Number) id).longValue())
+                .collect(java.util.stream.Collectors.toList());
         String reason = (String) body.getOrDefault("reason", "");
         adminMessageService.batchDeleteMessages(messageIds, reason);
         return Result.success();

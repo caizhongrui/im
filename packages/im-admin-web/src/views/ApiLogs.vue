@@ -118,17 +118,13 @@
       </el-table>
 
       <!-- 分页 -->
-      <div class="pagination">
-        <el-pagination
-          v-model:current-page="query.page"
-          v-model:page-size="query.size"
-          :total="total"
-          :page-sizes="[20, 50, 100]"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="fetchLogs"
-          @current-change="fetchLogs"
-        />
-      </div>
+      <Pagination
+        v-model:current-page="query.page"
+        v-model:page-size="query.size"
+        :total="total"
+        :page-sizes="[20, 50, 100]"
+        @change="fetchLogs"
+      />
     </div>
   </div>
 </template>
@@ -137,6 +133,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { Search } from '@element-plus/icons-vue'
 import { get } from '@im/shared/api'
+import Pagination from '@/components/Pagination.vue'
 
 interface ApiLog {
   id: number
@@ -294,12 +291,6 @@ onMounted(() => {
   font-family: 'SF Mono', Monaco, monospace;
   font-size: 12px;
   color: #6b7280;
-}
-
-.pagination {
-  margin-top: 20px;
-  display: flex;
-  justify-content: flex-end;
 }
 
 /* 表格行悬浮效果 */

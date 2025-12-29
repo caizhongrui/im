@@ -161,20 +161,37 @@ public class ClientServiceImpl implements ClientService {
             throw new BusinessException(ResultCode.FORBIDDEN, "无权修改此客户端");
         }
 
-        // 生成新密钥
+        String newSecret = doResetClientSecret(client);
+
+        OAuthClientResponse response = OAuthClientResponse.fromEntityWithSecret(client);
+        response.setScopes(scopeMapper.findScopesByClientId(clientId));
+        return response;
+    }
+
+    @Override
+    @Transactional
+    public String adminResetClientSecret(String clientId) {
+        OAuthClient client = clientMapper.findByClientId(clientId);
+        if (client == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "客户端不存在");
+        }
+        return doResetClientSecret(client);
+    }
+
+    /**
+     * 重置密钥核心逻辑
+     */
+    private String doResetClientSecret(OAuthClient client) {
         String newSecret = IdUtil.fastSimpleUUID() + IdUtil.fastSimpleUUID();
         client.setClientSecret(newSecret);
         client.setUpdatedAt(LocalDateTime.now());
         clientMapper.updateById(client);
 
         // 撤销所有现有令牌
-        tokenMapper.revokeByClient(clientId);
+        tokenMapper.revokeByClient(client.getClientId());
 
-        log.info("重置客户端密钥: clientId={}", clientId);
-
-        OAuthClientResponse response = OAuthClientResponse.fromEntityWithSecret(client);
-        response.setScopes(scopeMapper.findScopesByClientId(clientId));
-        return response;
+        log.info("重置客户端密钥: clientId={}", client.getClientId());
+        return newSecret;
     }
 
     @Override
@@ -188,16 +205,54 @@ public class ClientServiceImpl implements ClientService {
             throw new BusinessException(ResultCode.FORBIDDEN, "无权删除此客户端");
         }
 
+        doDeleteClient(client);
+    }
+
+    @Override
+    @Transactional
+    public void adminDeleteClient(String clientId) {
+        OAuthClient client = clientMapper.findByClientId(clientId);
+        if (client == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "客户端不存在");
+        }
+        doDeleteClient(client);
+    }
+
+    /**
+     * 删除客户端核心逻辑
+     */
+    private void doDeleteClient(OAuthClient client) {
         // 撤销所有令牌
-        tokenMapper.revokeByClient(clientId);
+        tokenMapper.revokeByClient(client.getClientId());
 
         // 删除权限范围
-        scopeMapper.deleteByClientId(clientId);
+        scopeMapper.deleteByClientId(client.getClientId());
 
         // 删除客户端
         clientMapper.deleteById(client.getId());
 
-        log.info("删除客户端应用: clientId={}", clientId);
+        log.info("删除客户端应用: clientId={}", client.getClientId());
+    }
+
+    @Override
+    @Transactional
+    public void adminUpdateScopes(String clientId, List<String> scopes) {
+        OAuthClient client = clientMapper.findByClientId(clientId);
+        if (client == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "客户端不存在");
+        }
+
+        // 删除旧权限
+        scopeMapper.deleteByClientId(clientId);
+
+        // 添加新权限
+        if (scopes != null) {
+            for (String scope : scopes) {
+                addScope(clientId, scope);
+            }
+        }
+
+        log.info("更新客户端权限: clientId={}, scopes={}", clientId, scopes);
     }
 
     @Override

@@ -61,6 +61,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '授权管理' },
       },
       {
+        path: 'api-docs',
+        name: 'ApiDocs',
+        component: () => import('@/views/ApiDocs.vue'),
+        meta: { title: 'API 文档' },
+      },
+      {
         path: 'config',
         name: 'Config',
         component: () => import('@/views/Config.vue'),

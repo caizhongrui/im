@@ -83,17 +83,13 @@
       </el-table>
 
       <!-- 分页 -->
-      <div class="pagination">
-        <el-pagination
-          v-model:current-page="query.page"
-          v-model:page-size="query.size"
-          :total="total"
-          :page-sizes="[20, 50, 100]"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="fetchWebhooks"
-          @current-change="fetchWebhooks"
-        />
-      </div>
+      <Pagination
+        v-model:current-page="query.page"
+        v-model:page-size="query.size"
+        :total="total"
+        :page-sizes="[20, 50, 100]"
+        @change="fetchWebhooks"
+      />
     </div>
 
     <!-- 详情弹窗 -->
@@ -125,6 +121,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import { get, post } from '@im/shared/api'
+import Pagination from '@/components/Pagination.vue'
 
 interface Webhook {
   id: number
@@ -263,12 +260,6 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   justify-content: center;
-}
-
-.pagination {
-  margin-top: 20px;
-  display: flex;
-  justify-content: flex-end;
 }
 
 /* 表格行悬浮效果 */

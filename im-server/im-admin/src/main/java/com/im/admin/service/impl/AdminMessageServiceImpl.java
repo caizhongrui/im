@@ -80,7 +80,6 @@ public class AdminMessageServiceImpl implements AdminMessageService {
         }
 
         // 分离群聊和私聊会话
-        Long senderId = request.getSenderId();
         Set<Long> privateConversationIds = new HashSet<>();
         Set<Long> groupConversationIds = new HashSet<>();
 
@@ -103,44 +102,46 @@ public class AdminMessageServiceImpl implements AdminMessageService {
                     .collect(Collectors.toMap(Group::getConversationId, Group::getName));
         }
 
-        // 批量查询私聊会话的接收者
-        Map<Long, String> receiverNameMap = new HashMap<>();
-        if (!privateConversationIds.isEmpty() && senderId != null) {
-            // 批量查询会话成员（排除发送者）
+        // 批量查询私聊会话的成员（用于确定接收者）
+        // 为每条消息构建：消息ID -> 接收者名称 映射（因为私聊的接收者是对方，即非发送者）
+        Map<Long, Map<Long, String>> conversationMembersMap = new HashMap<>();  // conversationId -> (userId -> userName)
+        if (!privateConversationIds.isEmpty()) {
+            // 批量查询所有私聊会话的成员
             LambdaQueryWrapper<ConversationMember> memberWrapper = new LambdaQueryWrapper<>();
-            memberWrapper.in(ConversationMember::getConversationId, privateConversationIds)
-                         .ne(ConversationMember::getUserId, senderId);
+            memberWrapper.in(ConversationMember::getConversationId, privateConversationIds);
             List<ConversationMember> members = conversationMemberMapper.selectList(memberWrapper);
 
-            // 收集所有接收者用户ID
-            Set<Long> receiverUserIds = members.stream()
+            // 收集所有用户ID
+            Set<Long> allUserIds = members.stream()
                     .map(ConversationMember::getUserId)
                     .collect(Collectors.toSet());
 
             // 批量查询用户信息
             Map<Long, User> userMap = new HashMap<>();
-            if (!receiverUserIds.isEmpty()) {
-                List<User> users = userMapper.selectBatchIds(receiverUserIds);
+            if (!allUserIds.isEmpty()) {
+                List<User> users = userMapper.selectBatchIds(allUserIds);
                 userMap = users.stream()
                         .collect(Collectors.toMap(User::getId, u -> u));
             }
 
-            // 构建会话ID -> 接收者名称映射
+            // 构建会话ID -> 成员映射
             for (ConversationMember member : members) {
                 User user = userMap.get(member.getUserId());
                 if (user != null) {
                     String name = user.getNickname() != null ? user.getNickname() : user.getUsername();
-                    receiverNameMap.put(member.getConversationId(), name);
+                    conversationMembersMap
+                            .computeIfAbsent(member.getConversationId(), k -> new HashMap<>())
+                            .put(member.getUserId(), name);
                 }
             }
         }
 
         // 转换为响应（带接收者信息）
         Map<Long, Conversation> finalConversationMap = conversationMap;
-        Map<Long, String> finalReceiverNameMap = receiverNameMap;
+        Map<Long, Map<Long, String>> finalMembersMap = conversationMembersMap;
         Map<Long, String> finalGroupNameMap = groupNameMap;
         List<MessageResponse> list = result.getMessages().stream()
-                .map(msg -> toMessageResponseWithReceiverOptimized(msg, finalConversationMap, finalReceiverNameMap, finalGroupNameMap))
+                .map(msg -> toMessageResponseWithReceiverOptimized(msg, finalConversationMap, finalMembersMap, finalGroupNameMap))
                 .collect(Collectors.toList());
 
         return PageResponse.of(list, result.getTotal(), request.getPage(), request.getSize());
@@ -220,7 +221,7 @@ public class AdminMessageServiceImpl implements AdminMessageService {
      */
     private MessageResponse toMessageResponseWithReceiverOptimized(MessageDocument message,
                                                                     Map<Long, Conversation> conversationMap,
-                                                                    Map<Long, String> receiverNameMap,
+                                                                    Map<Long, Map<Long, String>> conversationMembersMap,
                                                                     Map<Long, String> groupNameMap) {
         MessageResponse response = toMessageResponse(message);
 
@@ -234,8 +235,17 @@ public class AdminMessageServiceImpl implements AdminMessageService {
                 String groupName = groupNameMap.get(message.getConversationId());
                 response.setReceiverName(groupName != null ? groupName : conversation.getName());
             } else {
-                // 私聊：从预查询的映射中获取接收者名称
-                response.setReceiverName(receiverNameMap.get(message.getConversationId()));
+                // 私聊：根据消息发送者，找到接收者（会话中的另一个成员）
+                Map<Long, String> members = conversationMembersMap.get(message.getConversationId());
+                if (members != null) {
+                    // 找到不是发送者的成员
+                    for (Map.Entry<Long, String> entry : members.entrySet()) {
+                        if (!entry.getKey().equals(message.getSenderId())) {
+                            response.setReceiverName(entry.getValue());
+                            break;
+                        }
+                    }
+                }
             }
         }
 

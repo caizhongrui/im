@@ -166,9 +166,27 @@ public class ConversationServiceImpl implements ConversationService {
                 response.setOnline(onlineStatusService.isOnline(targetUserId));
             }
         } else if (Conversation.TYPE_GROUP.equals(conversation.getType())) {
-            // 群聊设置成员数量
+            // 群聊设置成员数量、成员头像和成员名称
             List<Long> memberIds = memberMapper.findMemberIdsByConversation(conversationId);
             response.setMemberCount(memberIds.size());
+
+            // 获取所有成员信息
+            if (!memberIds.isEmpty()) {
+                List<User> allMembers = userMapper.selectBatchIds(memberIds);
+                // 头像最多9个
+                List<String> avatars = allMembers.stream()
+                        .limit(9)
+                        .map(User::getAvatar)
+                        .filter(avatar -> avatar != null && !avatar.isEmpty())
+                        .collect(Collectors.toList());
+                response.setMemberAvatars(avatars);
+                // 名称全部返回用于搜索
+                List<String> names = allMembers.stream()
+                        .map(User::getNickname)
+                        .filter(name -> name != null && !name.isEmpty())
+                        .collect(Collectors.toList());
+                response.setMemberNames(names);
+            }
         }
 
         // 获取最后一条消息
@@ -240,9 +258,27 @@ public class ConversationServiceImpl implements ConversationService {
                     response.setOnline(onlineStatusService.isOnline(targetUserId));
                 }
             } else if (Conversation.TYPE_GROUP.equals(conversation.getType())) {
-                // 群聊设置成员数量
+                // 群聊设置成员数量、成员头像和成员名称
                 List<Long> memberIds = memberMapper.findMemberIdsByConversation(conversation.getId());
                 response.setMemberCount(memberIds.size());
+
+                // 获取所有成员信息
+                if (!memberIds.isEmpty()) {
+                    List<User> allMembers = userMapper.selectBatchIds(memberIds);
+                    // 头像最多9个
+                    List<String> avatars = allMembers.stream()
+                            .limit(9)
+                            .map(User::getAvatar)
+                            .filter(avatar -> avatar != null && !avatar.isEmpty())
+                            .collect(Collectors.toList());
+                    response.setMemberAvatars(avatars);
+                    // 名称全部返回用于搜索
+                    List<String> names = allMembers.stream()
+                            .map(User::getNickname)
+                            .filter(name -> name != null && !name.isEmpty())
+                            .collect(Collectors.toList());
+                    response.setMemberNames(names);
+                }
             }
 
             // 获取最后一条消息

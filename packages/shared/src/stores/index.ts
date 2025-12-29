@@ -175,6 +175,16 @@ export const useConversationStore = defineStore('conversation', () => {
     }
   }
 
+  // 刷新单个会话信息（用于群成员变化时更新群头像等）
+  const refreshConversation = async (conversationId: number | string) => {
+    try {
+      const conv = await conversationApi.getConversation(Number(conversationId))
+      updateConversation(conversationId, conv)
+    } catch (e) {
+      console.error('Failed to refresh conversation:', e)
+    }
+  }
+
   return {
     conversations,
     currentConversation,
@@ -188,6 +198,7 @@ export const useConversationStore = defineStore('conversation', () => {
     removeConversation,
     getOrCreatePrivateConversation,
     getGroupConversation,
+    refreshConversation,
     $reset
   }
 })

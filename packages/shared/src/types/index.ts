@@ -54,6 +54,8 @@ export interface Conversation {
   ownerId: number
   targetId?: number  // 私聊对方ID或群组ID
   online?: boolean   // 私聊对方是否在线
+  memberAvatars?: string[]  // 群成员头像列表（用于生成群头像，最多9个）
+  memberNames?: string[]    // 群成员昵称列表（用于搜索）
   lastMessage: Message | null
   lastMessageTime: string
   unreadCount: number

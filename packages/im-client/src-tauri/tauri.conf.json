@@ -40,13 +40,47 @@
       "icons/icon.ico"
     ],
     "resources": [],
+    "category": "SocialNetworking",
+    "shortDescription": "天和·灵通 - 即时通讯客户端",
+    "longDescription": "天和·灵通是一款功能强大的即时通讯桌面客户端，支持私聊、群聊、文件传输等功能。",
+    "copyright": "Copyright © 2024",
     "windows": {
       "certificateThumbprint": null,
       "digestAlgorithm": "sha256",
-      "timestampUrl": ""
+      "timestampUrl": "",
+      "nsis": {
+        "displayLanguageSelector": true,
+        "installerIcon": "icons/icon.ico",
+        "headerImage": null,
+        "sidebarImage": null,
+        "installMode": "currentUser",
+        "languages": ["SimpChinese", "English"]
+      }
     },
     "macOS": {
-      "minimumSystemVersion": "10.13"
+      "minimumSystemVersion": "10.13",
+      "dmg": {
+        "appPosition": {
+          "x": 180,
+          "y": 170
+        },
+        "applicationFolderPosition": {
+          "x": 480,
+          "y": 170
+        },
+        "windowSize": {
+          "width": 660,
+          "height": 400
+        }
+      }
+    },
+    "linux": {
+      "deb": {
+        "depends": []
+      },
+      "appimage": {
+        "bundleMediaFramework": true
+      }
     }
   },
   "plugins": {}

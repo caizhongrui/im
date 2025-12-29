@@ -109,6 +109,38 @@ public interface GroupService {
      */
     boolean isOwnerOrAdmin(Long userId, Long groupId);
 
+    // ============= 管理员专用方法（跳过权限检查） =============
+
+    /**
+     * 管理员创建群组
+     */
+    GroupResponse adminCreateGroup(String name, Long ownerId, List<Long> memberIds);
+
+    /**
+     * 管理员解散群组
+     */
+    void adminDissolveGroup(Long conversationId, String reason);
+
+    /**
+     * 管理员添加成员
+     */
+    void adminAddMember(Long conversationId, Long userId);
+
+    /**
+     * 管理员移除成员
+     */
+    void adminRemoveMember(Long conversationId, Long memberId);
+
+    /**
+     * 管理员转让群主
+     */
+    void adminTransferOwner(Long conversationId, Long newOwnerId);
+
+    /**
+     * 获取群成员列表（无权限检查）
+     */
+    List<GroupMemberResponse> getGroupMembersNoPermissionCheck(Long conversationId);
+
     /**
      * 根据会话ID更新群组信息
      */

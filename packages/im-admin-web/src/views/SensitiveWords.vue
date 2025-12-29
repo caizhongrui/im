@@ -94,17 +94,12 @@
       </el-table>
 
       <!-- 分页 -->
-      <div class="pagination">
-        <el-pagination
-          v-model:current-page="query.page"
-          v-model:page-size="query.size"
-          :total="total"
-          :page-sizes="[10, 20, 50, 100]"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="fetchWords"
-          @current-change="fetchWords"
-        />
-      </div>
+      <Pagination
+        v-model:current-page="query.page"
+        v-model:page-size="query.size"
+        :total="total"
+        @change="fetchWords"
+      />
     </div>
 
     <!-- 添加/编辑弹窗 -->
@@ -176,6 +171,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search, Plus, Upload } from '@element-plus/icons-vue'
 import { get, post, put, del } from '@im/shared/api'
+import Pagination from '@/components/Pagination.vue'
 
 interface SensitiveWord {
   id: number
@@ -384,12 +380,6 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   justify-content: center;
-}
-
-.pagination {
-  margin-top: 20px;
-  display: flex;
-  justify-content: flex-end;
 }
 
 /* 表格行悬浮效果 */

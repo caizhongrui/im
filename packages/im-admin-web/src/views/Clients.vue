@@ -111,17 +111,12 @@
       </el-table>
 
       <!-- 分页 -->
-      <div class="pagination">
-        <el-pagination
-          v-model:current-page="query.page"
-          v-model:page-size="query.size"
-          :total="total"
-          :page-sizes="[10, 20, 50, 100]"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="fetchClients"
-          @current-change="fetchClients"
-        />
-      </div>
+      <Pagination
+        v-model:current-page="query.page"
+        v-model:page-size="query.size"
+        :total="total"
+        @change="fetchClients"
+      />
     </div>
 
     <!-- 详情弹窗 -->
@@ -152,10 +147,10 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, ArrowDown, View, Key } from '@element-plus/icons-vue'
-import { ElMessageBox } from 'element-plus'
 import { get, post } from '@im/shared/api'
+import Pagination from '@/components/Pagination.vue'
 
 interface Client {
   id: number
@@ -359,12 +354,6 @@ onMounted(() => {
 
 .mr-1 {
   margin-right: 4px;
-}
-
-.pagination {
-  margin-top: 20px;
-  display: flex;
-  justify-content: flex-end;
 }
 
 /* 表格行悬浮效果 */

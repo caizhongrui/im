@@ -49,6 +49,10 @@
             <el-icon><Key /></el-icon>
             <span>授权管理</span>
           </router-link>
+          <router-link to="/api-docs" class="nav-item" :class="{ active: route.path === '/api-docs' }">
+            <el-icon><Notebook /></el-icon>
+            <span>API 文档</span>
+          </router-link>
         </div>
 
         <div class="nav-section">
@@ -140,6 +144,7 @@ import {
   Warning,
   Folder,
   List,
+  Notebook,
 } from '@element-plus/icons-vue'
 
 const route = useRoute()

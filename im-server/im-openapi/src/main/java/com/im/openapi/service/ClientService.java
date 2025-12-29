@@ -117,4 +117,29 @@ public interface ClientService {
      * @return 权限范围列表
      */
     List<String> getClientScopes(String clientId);
+
+    // ============= 管理员专用方法 =============
+
+    /**
+     * 管理员重置客户端密钥（无权限检查）
+     *
+     * @param clientId 客户端 ID
+     * @return 新密钥
+     */
+    String adminResetClientSecret(String clientId);
+
+    /**
+     * 管理员删除客户端（无权限检查）
+     *
+     * @param clientId 客户端 ID
+     */
+    void adminDeleteClient(String clientId);
+
+    /**
+     * 管理员更新客户端权限范围
+     *
+     * @param clientId 客户端 ID
+     * @param scopes   权限范围列表
+     */
+    void adminUpdateScopes(String clientId, List<String> scopes);
 }

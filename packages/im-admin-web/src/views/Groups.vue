@@ -105,17 +105,12 @@
       </el-table>
 
       <!-- 分页 -->
-      <div class="pagination">
-        <el-pagination
-          v-model:current-page="query.page"
-          v-model:page-size="query.size"
-          :total="total"
-          :page-sizes="[10, 20, 50, 100]"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="fetchGroups"
-          @current-change="fetchGroups"
-        />
-      </div>
+      <Pagination
+        v-model:current-page="query.page"
+        v-model:page-size="query.size"
+        :total="total"
+        @change="fetchGroups"
+      />
     </div>
 
     <!-- 群组详情弹窗 -->
@@ -229,6 +224,8 @@
               <el-image
                 :src="row.content"
                 :preview-src-list="[row.content]"
+                :z-index="99999"
+                :preview-teleported="true"
                 fit="cover"
                 style="width: 60px; height: 60px; border-radius: 4px;"
               >
@@ -273,17 +270,14 @@
 
       <el-empty v-if="!messagesLoading && groupMessages.length === 0" description="暂无消息记录" />
 
-      <div class="messages-pagination" v-if="messagesTotal > 0">
-        <el-pagination
-          v-model:current-page="messagesQuery.page"
-          v-model:page-size="messagesQuery.size"
-          :total="messagesTotal"
-          :page-sizes="[10, 20, 50]"
-          layout="total, sizes, prev, pager, next"
-          @size-change="fetchGroupMessages"
-          @current-change="fetchGroupMessages"
-        />
-      </div>
+      <Pagination
+        v-if="messagesTotal > 0"
+        v-model:current-page="messagesQuery.page"
+        v-model:page-size="messagesQuery.size"
+        :total="messagesTotal"
+        :page-sizes="[10, 20, 50]"
+        @change="fetchGroupMessages"
+      />
     </el-dialog>
 
     <!-- 代码预览弹窗 -->
@@ -425,6 +419,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { Search, ArrowDown, View, Delete, ChatDotRound, Document, DocumentCopy, Plus, Switch } from '@element-plus/icons-vue'
 import { get, post, del } from '@im/shared/api'
+import Pagination from '@/components/Pagination.vue'
 
 interface Group {
   id: number

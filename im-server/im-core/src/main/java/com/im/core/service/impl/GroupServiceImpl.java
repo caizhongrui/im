@@ -52,44 +52,80 @@ public class GroupServiceImpl implements GroupService {
     @Override
     @Transactional
     public GroupResponse createGroup(Long userId, CreateGroupRequest request) {
+        return doCreateGroup(request.getName(), request.getAvatar(), request.getDescription(),
+                userId, request.getMemberIds(), request.getMaxMembers());
+    }
+
+    @Override
+    @Transactional
+    public GroupResponse adminCreateGroup(String name, Long ownerId, List<Long> memberIds) {
+        GroupResponse response = doCreateGroup(name, null, null, ownerId, memberIds, null);
+
+        // 推送群组创建事件给所有成员
+        List<Long> allMemberIds = new ArrayList<>();
+        allMemberIds.add(ownerId);
+        if (memberIds != null) {
+            allMemberIds.addAll(memberIds);
+        }
+
+        User owner = userMapper.selectById(ownerId);
+        Map<String, Object> eventData = new HashMap<>();
+        eventData.put("conversationId", response.getConversationId());
+        eventData.put("name", name);
+        eventData.put("avatar", response.getAvatar());
+        eventData.put("ownerId", ownerId);
+        eventData.put("ownerName", owner != null ? owner.getNickname() : null);
+        eventData.put("memberCount", allMemberIds.size());
+        eventData.put("createdAt", LocalDateTime.now().toString());
+
+        messagePushService.pushGroupEvent("GROUP_CREATED", response.getConversationId(), eventData, allMemberIds);
+
+        return response;
+    }
+
+    /**
+     * 创建群组核心逻辑
+     */
+    private GroupResponse doCreateGroup(String name, String avatar, String description,
+                                         Long ownerId, List<Long> memberIds, Integer maxMembers) {
         // 创建会话
         Conversation conversation = new Conversation();
         conversation.setType(Conversation.TYPE_GROUP);
-        conversation.setName(request.getName());
-        conversation.setAvatar(request.getAvatar());
-        conversation.setOwnerId(userId);
+        conversation.setName(name);
+        conversation.setAvatar(avatar);
+        conversation.setOwnerId(ownerId);
         conversation.setCreatedAt(LocalDateTime.now());
         conversation.setUpdatedAt(LocalDateTime.now());
         conversationMapper.insert(conversation);
 
         // 创建群组
         Group group = new Group();
-        group.setName(request.getName());
-        group.setAvatar(request.getAvatar());
-        group.setDescription(request.getDescription());
-        group.setOwnerId(userId);
+        group.setName(name);
+        group.setAvatar(avatar);
+        group.setDescription(description);
+        group.setOwnerId(ownerId);
         group.setType(Group.TYPE_NORMAL);
-        group.setMaxMembers(request.getMaxMembers() != null ? request.getMaxMembers() : DEFAULT_MAX_MEMBERS);
+        group.setMaxMembers(maxMembers != null ? maxMembers : DEFAULT_MAX_MEMBERS);
         group.setConversationId(conversation.getId());
         group.setCreatedAt(LocalDateTime.now());
         group.setUpdatedAt(LocalDateTime.now());
         groupMapper.insert(group);
 
         // 添加创建者为群主
-        addMember(conversation.getId(), userId, ConversationMember.ROLE_OWNER);
+        addMember(conversation.getId(), ownerId, ConversationMember.ROLE_OWNER);
 
         // 添加其他成员
-        if (request.getMemberIds() != null) {
-            for (Long memberId : request.getMemberIds()) {
-                if (!memberId.equals(userId)) {
+        if (memberIds != null) {
+            for (Long memberId : memberIds) {
+                if (!memberId.equals(ownerId)) {
                     addMember(conversation.getId(), memberId, ConversationMember.ROLE_MEMBER);
                 }
             }
         }
 
-        log.info("群组创建成功: groupId={}, name={}, ownerId={}", group.getId(), group.getName(), userId);
+        log.info("群组创建成功: groupId={}, name={}, ownerId={}", group.getId(), group.getName(), ownerId);
 
-        return buildGroupResponse(group, 1 + (request.getMemberIds() != null ? request.getMemberIds().size() : 0));
+        return buildGroupResponse(group, 1 + (memberIds != null ? memberIds.size() : 0));
     }
 
     @Override
@@ -183,6 +219,25 @@ public class GroupServiceImpl implements GroupService {
             throw new BusinessException(ResultCode.FORBIDDEN, "只有群主或管理员可以解散群组");
         }
 
+        doDissolveGroup(group, userId);
+    }
+
+    @Override
+    @Transactional
+    public void adminDissolveGroup(Long conversationId, String reason) {
+        Group group = groupMapper.findByConversationId(conversationId);
+        if (group == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "群组不存在");
+        }
+
+        doDissolveGroup(group, null);
+        log.info("管理员解散群组: conversationId={}, reason={}", conversationId, reason);
+    }
+
+    /**
+     * 解散群组核心逻辑
+     */
+    private void doDissolveGroup(Group group, Long operatorId) {
         // 软删除群组
         group.setDeleted(true);
         group.setUpdatedAt(LocalDateTime.now());
@@ -204,10 +259,10 @@ public class GroupServiceImpl implements GroupService {
         // 推送群组解散事件
         Map<String, Object> eventData = new HashMap<>();
         eventData.put("groupName", groupName);
-        eventData.put("operatorId", userId);
+        eventData.put("operatorId", operatorId);
         messagePushService.pushGroupEvent("GROUP_DISSOLVED", conversationId, eventData, allMemberIds);
 
-        log.info("群组解散成功: groupId={}, userId={}", groupId, userId);
+        log.info("群组解散成功: groupId={}", group.getId());
     }
 
     @Override
@@ -224,6 +279,35 @@ public class GroupServiceImpl implements GroupService {
             throw new BusinessException(ResultCode.FORBIDDEN, "您不是该群组的成员");
         }
 
+        doAddMembers(group, memberIds, userId);
+    }
+
+    @Override
+    @Transactional
+    public void adminAddMember(Long conversationId, Long userId) {
+        Conversation conversation = conversationMapper.selectById(conversationId);
+        if (conversation == null || !Conversation.TYPE_GROUP.equals(conversation.getType())) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "群组不存在");
+        }
+
+        // 检查用户是否存在
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "用户不存在");
+        }
+
+        Group group = groupMapper.findByConversationId(conversationId);
+        if (group == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "群组不存在");
+        }
+
+        doAddMembers(group, List.of(userId), null);
+    }
+
+    /**
+     * 添加成员核心逻辑
+     */
+    private void doAddMembers(Group group, List<Long> memberIds, Long operatorId) {
         // 检查人数限制
         List<Long> existingMemberIds = memberMapper.findMemberIdsByConversation(group.getConversationId());
         if (existingMemberIds.size() + memberIds.size() > group.getMaxMembers()) {
@@ -256,10 +340,18 @@ public class GroupServiceImpl implements GroupService {
         List<Long> allMemberIds = memberMapper.findMemberIdsByConversation(group.getConversationId());
         Map<String, Object> eventData = new HashMap<>();
         eventData.put("addedMembers", addedMembers);
-        eventData.put("operatorId", userId);
+        eventData.put("operatorId", operatorId);
+
+        // 获取会话信息用于推送
+        Conversation conversation = conversationMapper.selectById(group.getConversationId());
+        eventData.put("conversationId", group.getConversationId());
+        eventData.put("name", conversation != null ? conversation.getName() : group.getName());
+        eventData.put("avatar", conversation != null ? conversation.getAvatar() : group.getAvatar());
+        eventData.put("ownerId", group.getOwnerId());
+
         messagePushService.pushGroupEvent("GROUP_MEMBER_ADDED", group.getConversationId(), eventData, allMemberIds);
 
-        log.info("添加群成员成功: groupId={}, memberIds={}, inviter={}", groupId, memberIds, userId);
+        log.info("添加群成员成功: groupId={}, memberIds={}", group.getId(), memberIds);
     }
 
     @Override
@@ -290,6 +382,39 @@ public class GroupServiceImpl implements GroupService {
             throw new BusinessException(ResultCode.FORBIDDEN, "只有群主可以移除管理员");
         }
 
+        doRemoveMember(group, memberId, userId);
+    }
+
+    @Override
+    @Transactional
+    public void adminRemoveMember(Long conversationId, Long memberId) {
+        Conversation conversation = conversationMapper.selectById(conversationId);
+        if (conversation == null || !Conversation.TYPE_GROUP.equals(conversation.getType())) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "群组不存在");
+        }
+
+        // 不能移除群主
+        if (conversation.getOwnerId().equals(memberId)) {
+            throw new BusinessException(ResultCode.OPERATION_NOT_ALLOWED, "不能移除群主");
+        }
+
+        Group group = groupMapper.findByConversationId(conversationId);
+        if (group == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "群组不存在");
+        }
+
+        doRemoveMember(group, memberId, null);
+    }
+
+    /**
+     * 移除成员核心逻辑
+     */
+    private void doRemoveMember(Group group, Long memberId, Long operatorId) {
+        ConversationMember memberToRemove = memberMapper.findByConversationAndUser(group.getConversationId(), memberId);
+        if (memberToRemove == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "该用户不是群成员");
+        }
+
         // 获取被移除成员的信息
         User removedUser = userMapper.selectById(memberId);
 
@@ -302,10 +427,10 @@ public class GroupServiceImpl implements GroupService {
         Map<String, Object> eventData = new HashMap<>();
         eventData.put("removedUserId", memberId);
         eventData.put("removedUserName", removedUser != null ? removedUser.getNickname() : "");
-        eventData.put("operatorId", userId);
+        eventData.put("operatorId", operatorId);
         messagePushService.pushGroupEvent("GROUP_MEMBER_REMOVED", group.getConversationId(), eventData, allMemberIds);
 
-        log.info("移除群成员成功: groupId={}, memberId={}", groupId, memberId);
+        log.info("移除群成员成功: groupId={}, memberId={}", group.getId(), memberId);
     }
 
     @Override
@@ -356,7 +481,23 @@ public class GroupServiceImpl implements GroupService {
             throw new BusinessException(ResultCode.FORBIDDEN, "您不是该群组的成员");
         }
 
-        List<Long> memberIds = memberMapper.findMemberIdsByConversation(group.getConversationId());
+        return doGetGroupMembers(group.getConversationId());
+    }
+
+    @Override
+    public List<GroupMemberResponse> getGroupMembersNoPermissionCheck(Long conversationId) {
+        Conversation conversation = conversationMapper.selectById(conversationId);
+        if (conversation == null || !Conversation.TYPE_GROUP.equals(conversation.getType())) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "群组不存在");
+        }
+        return doGetGroupMembers(conversationId);
+    }
+
+    /**
+     * 获取群成员核心逻辑
+     */
+    private List<GroupMemberResponse> doGetGroupMembers(Long conversationId) {
+        List<Long> memberIds = memberMapper.findMemberIdsByConversation(conversationId);
         if (memberIds.isEmpty()) {
             return new ArrayList<>();
         }
@@ -369,7 +510,7 @@ public class GroupServiceImpl implements GroupService {
         // 获取成员信息
         List<GroupMemberResponse> result = new ArrayList<>();
         for (Long memberId : memberIds) {
-            ConversationMember member = memberMapper.findByConversationAndUser(group.getConversationId(), memberId);
+            ConversationMember member = memberMapper.findByConversationAndUser(conversationId, memberId);
             User user = userMap.get(memberId);
             if (member != null && user != null) {
                 result.add(GroupMemberResponse.fromEntity(member, user));
@@ -399,6 +540,31 @@ public class GroupServiceImpl implements GroupService {
             throw new BusinessException(ResultCode.FORBIDDEN, "只有群主可以转让群主");
         }
 
+        doTransferOwner(group, newOwnerId);
+    }
+
+    @Override
+    @Transactional
+    public void adminTransferOwner(Long conversationId, Long newOwnerId) {
+        Conversation conversation = conversationMapper.selectById(conversationId);
+        if (conversation == null || !Conversation.TYPE_GROUP.equals(conversation.getType())) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "群组不存在");
+        }
+
+        Group group = groupMapper.findByConversationId(conversationId);
+        if (group == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "群组不存在");
+        }
+
+        doTransferOwner(group, newOwnerId);
+    }
+
+    /**
+     * 转让群主核心逻辑
+     */
+    private void doTransferOwner(Group group, Long newOwnerId) {
+        Long oldOwnerId = group.getOwnerId();
+
         // 检查新群主是否是群成员
         ConversationMember newOwnerMember = memberMapper.findByConversationAndUser(group.getConversationId(), newOwnerId);
         if (newOwnerMember == null) {
@@ -406,7 +572,7 @@ public class GroupServiceImpl implements GroupService {
         }
 
         // 更新原群主为普通成员
-        ConversationMember oldOwnerMember = memberMapper.findByConversationAndUser(group.getConversationId(), userId);
+        ConversationMember oldOwnerMember = memberMapper.findByConversationAndUser(group.getConversationId(), oldOwnerId);
         if (oldOwnerMember != null) {
             oldOwnerMember.setRole(ConversationMember.ROLE_MEMBER);
             oldOwnerMember.setUpdatedAt(LocalDateTime.now());
@@ -430,7 +596,7 @@ public class GroupServiceImpl implements GroupService {
             conversationMapper.updateById(conversation);
         }
 
-        log.info("群主转让成功: groupId={}, oldOwner={}, newOwner={}", groupId, userId, newOwnerId);
+        log.info("群主转让成功: groupId={}, oldOwner={}, newOwner={}", group.getId(), oldOwnerId, newOwnerId);
     }
 
     @Override

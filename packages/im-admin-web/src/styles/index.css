@@ -249,3 +249,46 @@ body {
   font-size: 48px;
   margin-bottom: 16px;
 }
+
+/* 图片预览层级 - 确保在所有弹窗之上 */
+.el-image-viewer__wrapper {
+  z-index: 99999 !important;
+}
+
+.el-image-viewer__mask {
+  z-index: 99998 !important;
+}
+
+/* 图片预览操作按钮等元素 */
+.el-image-viewer__btn,
+.el-image-viewer__close,
+.el-image-viewer__canvas,
+.el-image-viewer__actions {
+  z-index: 100000 !important;
+}
+
+/* 确保 teleported 的图片预览在 dialog overlay 之上 */
+body > .el-image-viewer__wrapper {
+  z-index: 99999 !important;
+}
+
+body > .el-image-viewer__wrapper .el-image-viewer__mask {
+  z-index: 99998 !important;
+}
+
+body > .el-image-viewer__wrapper .el-image-viewer__btn,
+body > .el-image-viewer__wrapper .el-image-viewer__close,
+body > .el-image-viewer__wrapper .el-image-viewer__canvas,
+body > .el-image-viewer__wrapper .el-image-viewer__actions,
+body > .el-image-viewer__wrapper img {
+  z-index: 100000 !important;
+}
+
+/* 限制 dialog overlay 的 z-index，确保图片预览在其之上 */
+.el-overlay {
+  z-index: 2000 !important;
+}
+
+.el-overlay .el-dialog {
+  z-index: 2001 !important;
+}
